@@ -4,12 +4,12 @@ A weightlifting coach and workout log that runs in Safari and installs on your i
 
 ## Put it online with GitHub Pages (free)
 
-1. Sign in at github.com and create a new repository called `lift-coach` (Public).
+1. Sign in at github.com and create a new repository called `Lift-Coach` (Public).
 2. In the repository, choose **Add file → Upload files** and upload every file in this folder:
    `index.html`, `guide.js`, `sw.js`, `manifest.webmanifest`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`.
    Upload the files themselves, not the zip.
 3. Go to **Settings → Pages**. Under "Branch", choose `main` and `/ (root)`, then **Save**.
-4. After a minute or two your app is live at `https://YOUR-USERNAME.github.io/lift-coach/`.
+4. After a minute or two your app is live at `https://YOUR-USERNAME.github.io/Lift-Coach/`.
 
 ## Add it to your home screen
 
