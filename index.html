@@ -576,11 +576,11 @@ function worksHtml(exs){if(!GD||!exs.length)return'';const ks=musKeys(exs);
 /* ---------- state ---------- */
 const KEY='liftcoach.v1';
 const DEFW=()=>({db:[],kb:[],plates:{},bumpers:{},bars:{},cable:{step:null,max:null,ratio:1,att:{},barWt:null},bench:{backs:[0,15,30,45,60,75,90],seats:[0]}});
-const DEF=()=>({profile:{kind:'profile',equip:[],unit:'kg',goal:'hypertrophy',split:'ppl',shAdd:'0',shStage:1,rest:{c:180,i:90},custom:[],hidden:[],templates:[],setup:{},notes:{},body:[],votes:{},dur:45,w:DEFW(),autoBackup:true,lastBackup:0,active:null,u:0},sessions:{}});
+const DEF=()=>({profile:{kind:'profile',equip:[],unit:'lb',goal:'hypertrophy',split:'ppl',shAdd:'0',shStage:1,rest:{c:180,i:90},custom:[],hidden:[],templates:[],setup:{},notes:{},body:[],votes:{},dur:45,w:DEFW(),autoBackup:true,lastBackup:0,active:null,u:0},sessions:{}});
 let S=null;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!S.profile||!S.sessions)S=DEF();
 const P=()=>S.profile;
-function norm(){const p=P(),d=DEF().profile;{const G=['strength','hypertrophy','general'];if(!G.includes(p.goal))p.goal=G.includes(p.shPrev)?p.shPrev:'hypertrophy'}delete p.shPrev;for(const k in d)if(p[k]==null)p[k]=d[k];const w=DEFW();for(const k in w)if(p.w[k]==null)p.w[k]=w[k];for(const k in w.cable)if(p.w.cable[k]===undefined)p.w.cable[k]=w.cable[k];for(const k in w.bench)if(p.w.bench[k]==null)p.w.bench[k]=w.bench[k]}
+function norm(){const p=P(),d=DEF().profile;p.unit='lb';{const G=['strength','hypertrophy','general'];if(!G.includes(p.goal))p.goal=G.includes(p.shPrev)?p.shPrev:'hypertrophy'}delete p.shPrev;for(const k in d)if(p[k]==null)p[k]=d[k];const w=DEFW();for(const k in w)if(p.w[k]==null)p.w[k]=w[k];for(const k in w.cable)if(p.w.cable[k]===undefined)p.w.cable[k]=w.cable[k];for(const k in w.bench)if(p.w.bench[k]==null)p.w.bench[k]=w.bench[k]}
 norm();
 let DB=null,UID=null,LV=0;const dirty=new Set();let ft=0;
 function save(doc){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(doc){dirty.add(doc);clearTimeout(ft);ft=setTimeout(flush,700)}}
@@ -597,7 +597,7 @@ const canDo=(ex,h)=>ex.eq.every(x=>h.has(x));
 const isHidden=id=>P().hidden.includes(id);
 const vote=id=>(P().votes||{})[id]||0;
 const VW={1:4,0:1,'-1':.25};
-const KG=0.45359237,U=()=>P().unit;
+const KG=0.45359237,U=()=>'lb';/* the app shows pounds only; weights are still stored in kg internally */
 const toU=kg=>U()==='lb'?kg/KG:kg,fromU=x=>U()==='lb'?x*KG:x;
 const fw=kg=>String(Math.round(toU(kg||0)*10)/10);
 const lt=ex=>{const e=ex.eq;if(e.some(x=>['bb','ez','trap','lm','sm'].includes(x)))return'bar';if(e.includes('db'))return'db';if(e.includes('kb'))return'kb';if(e.includes('cable')||e.includes('xover'))return'cable';if(e.includes('plate'))return'plate';return'bw'};
@@ -1024,7 +1024,6 @@ function vSetup(){const p=P(),eq=new Set(p.equip);
 ${vWeights()}`;
  if(stab==='coach')return back+` <section class="card"><h3>Coaching</h3><label class="lb">Goal</label>${seg('goal',[['strength','Strength'],['hypertrophy','Muscle'],['general','General fitness']])}
  ${vPlanNote(p)}
- <label class="lb">Units</label>${seg('unit',[['kg','kg'],['lb','lb']])}
  <div class="row"><div class="grow"><label class="lb" for="restc">Rest, compound</label><select id="restc" class="field l">${[60,90,120,150,180,240,300].map(v=>`<option value="${v}" ${p.rest.c==v?'selected':''}>${v/60} min</option>`).join('')}</select></div>
  <div class="grow"><label class="lb" for="resti">Rest, isolation</label><select id="resti" class="field l">${[30,45,60,75,90,120].map(v=>`<option value="${v}" ${p.rest.i==v?'selected':''}>${v} s</option>`).join('')}</select></div></div></section>
 `;
@@ -1047,7 +1046,7 @@ ${vWeights()}`;
  const row=(s,title,sub)=>`<button class="navrow" data-act="go" data-v="setup" data-s="${s}"><span class="grow"><b>${title}</b><br><span class="small mute">${sub}</span></span><span class="chev">›</span></button>`;
  return`<section><h2 style="margin-bottom:12px">Setup</h2>
  ${row('gym','My gym',`${p.equip.length} kinds of equipment · ${nE} exercises available`)}
- ${row('coach','Coaching',`${{strength:'Strength',hypertrophy:'Muscle',general:'General fitness'}[p.goal]} · ${{ppl:'Push / pull / legs',ul:'Upper / lower',full:'Full body'}[p.split]}${shAddOn()?' · shoulder add-on':''} · ${p.unit}`)}
+ ${row('coach','Coaching',`${{strength:'Strength',hypertrophy:'Muscle',general:'General fitness'}[p.goal]} · ${{ppl:'Push / pull / legs',ul:'Upper / lower',full:'Full body'}[p.split]}${shAddOn()?' · shoulder add-on':''}`)}
  ${row('ex','My exercises',`${(p.custom||[]).length} added · ${nv} liked or disliked · ${p.hidden.length} hidden`)}
  ${row('data','Data',p.lastBackup?'Last backup '+fd(p.lastBackup):'No backup file yet')}</section>`}
 const V={today:vToday,library:vLibrary,progress:vProgress,setup:vSetup},VI=['today','library','progress','setup'];
