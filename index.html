@@ -627,7 +627,7 @@ function est(id,skip){let v=0;const ser=[],ex=exById(id);for(const h of hist(id,
 function freq(){const f={};for(const s of sessList())for(const it of s.items)if(it.sets.some(done))f[it.ex]=(f[it.ex]||0)+1;return f}
 
 /* ---------- coach ---------- */
-const TG={strength:{c:[4,3,6],i:[3,8,12]},hypertrophy:{c:[3,6,10],i:[3,10,15]},general:{c:[3,8,12],i:[3,12,15]}};
+const TG={strength:{c:[4,3,6],i:[3,8,12]},hypertrophy:{c:[3,6,10],i:[3,10,15]},general:{c:[3,8,12],i:[3,12,15]},run:{c:[3,4,6],i:[3,10,15]}};
 function rec(ex){
  const iso=ex.type==='i',[sets,lo,hi]=TG[P().goal][iso?'i':'c'];
  const o={sets,lo,hi,reps:iso?lo:Math.round((lo+hi)/2),w:null,note:'',e1:0};
@@ -651,18 +651,24 @@ function rec(ex){
  return o}
 const recTxt=(ex,r)=>`${r.sets} × ${r.reps}${r.w==null?' · <em>find your weight</em>':r.w>0?` · ${lt(ex)==='cable'?'stack ':''}${fw(r.w)} ${U()}${lt(ex)==='cable'&&cab(ex).both?' each':''}`:lt(ex)==='bw'?'':' · bodyweight'}`;
 
-const GR={push:['chest','shoulders','triceps'],pull:['back','biceps','traps','forearms'],legs:['quads','hamstrings','glutes','calves','adductors'],upper:['chest','back','shoulders','biceps','triceps'],lower:['quads','hamstrings','glutes','calves'],full:['quads','chest','back','hamstrings','glutes','shoulders']};
-const ROT={ppl:['push','pull','legs'],ul:['upper','lower'],full:['full']};
-const DN={push:'Push',pull:'Pull',legs:'Legs',upper:'Upper body',lower:'Lower body',full:'Full body',custom:'Workout'};
-const SL={push:['chest c','shoulders c','chest c','shoulders i side','triceps i','chest i','triceps i','shoulders i side'],pull:['back c v','back c h','shoulders i rear','biceps i','back c h','biceps i','traps i','forearms i'],legs:['quads c','hamstrings c','quads c uni','glutes c','hamstrings i','calves i','core i','quads i'],upper:['chest c','back c h','shoulders c','back c v','biceps i','triceps i','shoulders i side','shoulders i rear'],lower:['quads c','hamstrings c','quads c uni','glutes c','calves i','core i','hamstrings i','glutes i'],full:['quads c','chest c','back c h','hamstrings c','shoulders i side','core i','biceps i','triceps i']};
-const TAG={v:/Pull-Up|Chin|Pulldown/,h:/Row/,rear:/Rear|Face Pull|Reverse Cable|Pull-Apart/,side:/Lateral|Y-Raise/,uni:/Split|Lunge|Step-Up|Single-Leg|Pistol|Cossack/};
+const GR={push:['chest','shoulders','triceps'],pull:['back','biceps','traps','forearms'],legs:['quads','hamstrings','glutes','calves','adductors'],upper:['chest','back','shoulders','biceps','triceps'],lower:['quads','hamstrings','glutes','calves'],full:['quads','chest','back','hamstrings','glutes','shoulders'],runa:['quads','hamstrings','calves','glutes','core'],runb:['glutes','calves','hamstrings','quads','adductors','core']};
+const ROT={ppl:['push','pull','legs'],ul:['upper','lower'],full:['full'],run:['runa','runb']};
+const DN={push:'Push',pull:'Pull',legs:'Legs',upper:'Upper body',lower:'Lower body',full:'Full body',runa:'Runner strength',runb:'Runner power and stability',custom:'Workout'};
+const SL={push:['chest c','shoulders c','chest c','shoulders i side','triceps i','chest i','triceps i','shoulders i side'],pull:['back c v','back c h','shoulders i rear','biceps i','back c h','biceps i','traps i','forearms i'],legs:['quads c','hamstrings c','quads c uni','glutes c','hamstrings i','calves i','core i','quads i'],upper:['chest c','back c h','shoulders c','back c v','biceps i','triceps i','shoulders i side','shoulders i rear'],lower:['quads c','hamstrings c','quads c uni','glutes c','calves i','core i','hamstrings i','glutes i'],full:['quads c','chest c','back c h','hamstrings c','shoulders i side','core i','biceps i','triceps i'],
+ runa:['quads c sq','hamstrings c hinge','quads c uni','calves i calf','glutes c thrust','hamstrings i','core i anti','calves i tib'],
+ runb:['quads c plyo','hamstrings c uni','glutes c swing','quads c uni','calves i calf','glutes i','adductors i','core i side']};
+/* runner days only ever pick from this list: single-leg strength, hinges, calves and shins, hips, plyometrics and anti-rotation core */
+const RUNEX=new Set(['Back Squat','Front Squat','Goblet Squat','Kettlebell Goblet Squat','Dumbbell Front Squat','Bodyweight Squat','Jump Squat','Bulgarian Split Squat','Barbell Bulgarian Split Squat','Smith Machine Split Squat','Walking Lunge','Dumbbell Lunge','Reverse Lunge','Barbell Lunge','Barbell Reverse Lunge','Lateral Lunge','Dumbbell Step-Up','Barbell Step-Up','Cossack Squat','Pistol Squat','Spanish Squat','Reverse Nordic','Romanian Deadlift','Dumbbell Romanian Deadlift','Single-Leg Romanian Deadlift','Kettlebell Romanian Deadlift','Cable Romanian Deadlift','Nordic Curl','Sliding Leg Curl','Dumbbell Leg Curl','Cable Standing Leg Curl','Band Leg Curl','Barbell Hip Thrust','Dumbbell Hip Thrust','Smith Machine Hip Thrust','Single-Leg Hip Thrust','Barbell Glute Bridge','Glute Bridge','Trap Bar Deadlift','Kettlebell Swing','Single-Arm Kettlebell Swing','Cable Hip Abduction','Banded Hip Abduction','Copenhagen Plank','Cable Hip Adduction','Single-Leg Calf Raise','Standing Calf Raise (Barbell)','Dumbbell Calf Raise','Smith Machine Calf Raise','Seated Calf Raise (Dumbbell)','Cable Calf Raise','Bodyweight Calf Raise','Tibialis Raise','Pallof Press','Band Pallof Press','Cable Woodchop','Side Plank','Dead Bug','Plank','Hollow Hold','Suitcase Carry']);
+const isRunDay=d=>ROT.run.includes(d);
+const TAG={v:/Pull-Up|Chin|Pulldown/,h:/Row/,rear:/Rear|Face Pull|Reverse Cable|Pull-Apart/,side:/Lateral|Y-Raise/,uni:/Split|Lunge|Step-Up|Single-Leg|Pistol|Cossack/,sq:/^(Back|Front|Goblet|Kettlebell Goblet|Dumbbell Front) Squat$/,hinge:/Romanian/,thrust:/Hip Thrust|Bridge|Trap Bar/,plyo:/Jump/,swing:/Swing/,calf:/Calf/,tib:/Tibialis/,anti:/Pallof|Woodchop|Suitcase/,side:/Lateral|Y-Raise|Side Plank|Dead Bug/};
 function lastHit(ms){let t=0;for(const s of sessList())for(const it of s.items)if(ms.includes(exById(it.ex).mus)&&it.sets.some(done))t=Math.max(t,s.start);return t}
-function nextDay(){const r=ROT[P().split]||ROT.ppl;let best=r[0],bt=Infinity;for(const d of r){const t=lastHit(GR[d]);if(t<bt){bt=t;best=d}}return best}
+function lastDay(d){let t=0;for(const s of sessList())if(s.day===d&&s.items.some(it=>it.sets.some(done)))t=Math.max(t,s.start);return t}
+function nextDay(){if(P().goal==='run'){const[a,b]=ROT.run;return lastDay(b)<lastDay(a)?b:a}const r=ROT[P().split]||ROT.ppl;let best=r[0],bt=Infinity;for(const d of r){const t=lastHit(GR[d]);if(t<bt){bt=t;best=d}}return best}
 /* ---------- workout length ---------- */
 const DURS=[15,30,45,60];
 const durSets=()=>P().dur<=15?2:null;
 function exSecs(ex,first){const r=rec(ex),n=durSets()||r.sets,rest=ex.type==='i'?P().rest.i:P().rest.c;return n*45+(n-1)*rest+(ex.type==='i'?90:150)+(first&&ex.type!=='i'?120:0)}
-function plan(day,sw){const h=haveSet(),L=lib().filter(e=>canDo(e,h)&&!isHidden(e.id)),fr=freq(),used=new Set(),o=[];
+function plan(day,sw){const h=haveSet(),L=lib().filter(e=>canDo(e,h)&&!isHidden(e.id)&&(!isRunDay(day)||RUNEX.has(e.name))),fr=freq(),used=new Set(),o=[];
  const budget=(P().dur||45)*60*1.03;let secs=0;
  SL[day].forEach((sl,k)=>{const[m,t,g]=sl.split(' ');const ok=e=>e.mus===m&&(e.type==='i'?'i':'c')===t&&!used.has(e.id);
   let c=L.filter(e=>ok(e)&&(!g||TAG[g].test(e.name)));if(!c.length)c=L.filter(ok);if(!c.length)return;
@@ -935,8 +941,8 @@ function vSetup(){const p=P(),eq=new Set(p.equip);
  <div class="chips wrapchips">${EQ.map(([k,l])=>`<button class="chip" data-act="eq" data-k="${k}" aria-pressed="${eq.has(k)}">${l}</button>`).join('')}</div>
  <p class="note">${lib().filter(e=>canDo(e,haveSet())).length} of ${lib().length} exercises available.</p></section>
 ${vWeights()}`;
- if(stab==='coach')return back+` <section class="card"><h3>Coaching</h3><label class="lb">Goal</label>${seg('goal',[['strength','Strength'],['hypertrophy','Muscle'],['general','General fitness']])}
- <label class="lb">Split</label>${seg('split',[['ppl','Push / pull / legs'],['ul','Upper / lower'],['full','Full body']])}
+ if(stab==='coach')return back+` <section class="card"><h3>Coaching</h3><label class="lb">Goal</label>${seg('goal',[['strength','Strength'],['hypertrophy','Muscle'],['general','General fitness'],['run','Running']])}
+ ${p.goal==='run'?`<p class="note">Two workouts that take turns: <b>Runner strength</b> (heavy squats and hinges, single-leg work, calves and shins) and <b>Runner power and stability</b> (jumps, swings, hips and side core). Low reps on the big lifts build strength without bulk. Lift on easy-run days, not before a hard session.</p>`:`<label class="lb">Split</label>${seg('split',[['ppl','Push / pull / legs'],['ul','Upper / lower'],['full','Full body']])}`}
  <label class="lb">Units</label>${seg('unit',[['kg','kg'],['lb','lb']])}
  <div class="row"><div class="grow"><label class="lb" for="restc">Rest, compound</label><select id="restc" class="field l">${[60,90,120,150,180,240,300].map(v=>`<option value="${v}" ${p.rest.c==v?'selected':''}>${v/60} min</option>`).join('')}</select></div>
  <div class="grow"><label class="lb" for="resti">Rest, isolation</label><select id="resti" class="field l">${[30,45,60,75,90,120].map(v=>`<option value="${v}" ${p.rest.i==v?'selected':''}>${v} s</option>`).join('')}</select></div></div></section>
@@ -960,7 +966,7 @@ ${vWeights()}`;
  const row=(s,title,sub)=>`<button class="navrow" data-act="go" data-v="setup" data-s="${s}"><span class="grow"><b>${title}</b><br><span class="small mute">${sub}</span></span><span class="chev">›</span></button>`;
  return`<section><h2 style="margin-bottom:12px">Setup</h2>
  ${row('gym','My gym',`${p.equip.length} kinds of equipment · ${nE} exercises available`)}
- ${row('coach','Coaching',`${{strength:'Strength',hypertrophy:'Muscle',general:'General fitness'}[p.goal]} · ${{ppl:'Push / pull / legs',ul:'Upper / lower',full:'Full body'}[p.split]} · ${p.unit}`)}
+ ${row('coach','Coaching',`${p.goal==='run'?'Running plan':`${{strength:'Strength',hypertrophy:'Muscle',general:'General fitness'}[p.goal]} · ${{ppl:'Push / pull / legs',ul:'Upper / lower',full:'Full body'}[p.split]}`} · ${p.unit}`)}
  ${row('ex','My exercises',`${(p.custom||[]).length} added · ${nv} liked or disliked · ${p.hidden.length} hidden`)}
  ${row('data','Data',p.lastBackup?'Last backup '+fd(p.lastBackup):'No backup file yet')}</section>`}
 const V={today:vToday,library:vLibrary,progress:vProgress,setup:vSetup},VI=['today','library','progress','setup'];
