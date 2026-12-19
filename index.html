@@ -36,13 +36,15 @@ button{cursor:pointer;border:0;background:none;min-height:44px;touch-action:mani
 .th{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 .top h1{font-size:clamp(40px,11vw,56px);text-shadow:0 2px 24px rgba(0,0,0,.25)}
 .top p{margin:4px 0 0;font-size:17px;color:rgba(255,255,255,.88)}
-#sync{font-size:12px;font-weight:600;padding:5px 10px;border-radius:999px;background:rgba(0,0,0,.25);backdrop-filter:blur(8px);white-space:nowrap;margin-top:8px}
+#sync{font-size:12px;font-weight:600;padding:5px 10px;border-radius:999px;background:rgba(0,0,0,.25);backdrop-filter:blur(8px);white-space:nowrap}
+.tr{display:flex;align-items:center;gap:8px;margin-top:8px}
+.top #share{width:36px;height:36px;min-height:36px;border-radius:999px;background:rgba(0,0,0,.25);backdrop-filter:blur(8px);box-shadow:none;color:#fff}
 .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px}
 .kpis div{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:8px 12px;backdrop-filter:blur(10px)}
 .kpis b{display:block;font:800 26px/1.05 "Barlow Condensed",sans-serif}
 .kpis span{font-size:12px;color:rgba(255,255,255,.75)}
 </style>
-<header class="top"><div class="wrap"><div class="th"><div><h1>Lift coach</h1><p id="sub">Loading…</p></div><span id="sync">On this device</span></div><div class="kpis" id="kpis"></div></div></header>
+<header class="top"><div class="wrap"><div class="th"><div><h1>Lift coach</h1><p id="sub">Loading…</p></div><div class="tr"><span id="sync">On this device</span><button class="icon" id="share" type="button" data-act="share" aria-label="Text a link to Lift coach"><svg viewBox="0 0 24 24"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M7 11H5.5A1.5 1.5 0 0 0 4 12.5v7A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5v-7a1.5 1.5 0 0 0-1.5-1.5H17"/></svg></button></div></div><div class="kpis" id="kpis"></div></div></header>
 
 <style>
 main{padding:20px 0 24px}
@@ -1141,6 +1143,10 @@ const A={
  undel:b=>{const s=S.sessions[b.dataset.id];if(!s)return;s.deleted=false;delete s.deletedAt;touchS(s);render();binList().length?openBin():closeSheet();toast('Restored '+sTitle(s)+' from '+fd(s.start))},
  purge:b=>{if(!armed(b,'Tap again'))return;const s=S.sessions[b.dataset.id];if(!s)return;s.items=[];s.purged=true;touchS(s);render();binList().length?openBin():closeSheet();toast('Deleted for good')},
  showall:()=>{showAll=!showAll;render()},
+ share:()=>{const url=/github\.io$/.test(location.hostname)?location.origin+location.pathname:'https://nptwg7dm59-wq.github.io/Lift-Coach/',text="Here's Lift coach, a weightlifting coach and workout log. Open it in Safari, then tap Share and Add to Home Screen: "+url;
+  if(/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)){location.href='sms:&body='+encodeURIComponent(text);return}
+  if(navigator.share){navigator.share({title:'Lift coach',text,url}).catch(()=>{});return}
+  try{navigator.clipboard.writeText(url).then(()=>toast('Link copied: '+url),()=>toast(url))}catch(e){toast(url)}},
  sumx:()=>{lastSum=null;render()},
  logp:b=>{logP=b.dataset.k;render()},
  rest30:()=>{rest.end=Math.max(rest.end,Date.now())+30000;rest.len=Math.max(rest.len,(rest.end-Date.now())/1000);tick()},
