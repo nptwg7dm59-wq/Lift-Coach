@@ -110,7 +110,7 @@ body.resting{padding-bottom:calc(160px + env(safe-area-inset-bottom))}
 .chk{width:48px;height:46px;border-radius:12px;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px var(--line);font-size:20px;color:var(--mute);transition:transform .25s var(--spring),background .2s}
 .set.ok .chk{background:linear-gradient(180deg,#4be592,#22b866);color:#062b15;box-shadow:0 6px 18px rgba(54,214,127,.35)}
 .set.ok input,.set.ok select{border-color:rgba(54,214,127,.5);color:#bff3d6}
-.pop{animation:pop .45s var(--spring)}
+.chk.chkpop{animation:pop .45s var(--spring)}
 @keyframes pop{0%{transform:scale(.8)}55%{transform:scale(1.18)}100%{transform:scale(1)}}
 .item{margin-top:16px}
 .item .card{padding:14px}
@@ -1127,7 +1127,7 @@ const A={
     if(nxt){go=[nxt[1],j];if(!prs.length)toast('Superset: now '+exById(nxt[0].ex).name)}
     else{startRest(G.some(([x])=>exById(x.ex).type!=='i')?P().rest.c:P().rest.i);const f=G.find(([x])=>x.sets[j+1]&&!x.sets[j+1].done);if(f)go=[f[1],j+1]}}
    else startRest(ex.type==='i'?P().rest.i:P().rest.c);ssGo=go}else{st.done=false;delete st.pr}
-  touchS(s);render();if(popped){const nb=document.querySelector(`.set[data-i="${i}"][data-j="${j}"] .chk`);nb&&nb.classList.add('pop')}
+  touchS(s);render();if(popped){const nb=document.querySelector(`.set[data-i="${i}"][data-j="${j}"] .chk`);nb&&nb.classList.add('chkpop')}
   if(ssGo){const r2=document.querySelector(`.set[data-i="${ssGo[0]}"][data-j="${ssGo[1]}"]`);ssGo=null;r2&&setTimeout(()=>r2.scrollIntoView({block:'center',behavior:'smooth'}),250)}},
  addset:b=>{const s=cur(),it=s.items[b.dataset.i],l=it.sets[it.sets.length-1];it.sets.push({w:l?l.w:null,r:l?l.r:8,rpe:null,done:false});touchS(s);render()},
  delset:b=>{const s=cur(),it=s.items[b.dataset.i];if(it.sets.length>1){it.sets.pop();touchS(s);render()}},
