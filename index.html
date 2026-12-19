@@ -189,6 +189,8 @@ nav.tabs button[aria-current=page] svg{transform:translateY(-1px) scale(1.1)}
 .sslbl{font-size:13px;font-weight:700;color:var(--yel);margin:0 0 6px}
 .exnote{font-size:14px;margin:6px 0 2px;padding:6px 10px;border-radius:10px;background:rgba(255,212,59,.08);border-left:3px solid var(--yel)}
 .set .n.prn{color:var(--yel);font-size:18px}.gold{color:var(--yel)}
+.vote{display:flex;align-items:center;gap:8px;margin:12px 0 0;padding:8px 12px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
+.icon.on.up{background:var(--ok);color:#062b15;box-shadow:none}.icon.on.dn{background:var(--red);color:#fff;box-shadow:none}
 #toast.pr{background:linear-gradient(135deg,#ffd43b,#ffb21e);color:#14161a}
 .setup{background:rgba(79,125,255,.08);border:1px solid rgba(124,158,255,.3);border-radius:16px;padding:12px 14px;margin:0 0 12px}
 .setup h3{font-size:20px;margin-bottom:4px}
@@ -527,7 +529,7 @@ function worksHtml(exs){if(!GD||!exs.length)return'';const ks=musKeys(exs);
 /* ---------- state ---------- */
 const KEY='liftcoach.v1';
 const DEFW=()=>({db:[],kb:[],plates:{},bumpers:{},bars:{},cable:{step:null,max:null,ratio:1,att:{},barWt:null},bench:{backs:[0,15,30,45,60,75,90],seats:[0]}});
-const DEF=()=>({profile:{kind:'profile',equip:[],unit:'kg',goal:'hypertrophy',split:'ppl',rest:{c:180,i:90},custom:[],hidden:[],templates:[],setup:{},notes:{},body:[],w:DEFW(),autoBackup:true,lastBackup:0,active:null,u:0},sessions:{}});
+const DEF=()=>({profile:{kind:'profile',equip:[],unit:'kg',goal:'hypertrophy',split:'ppl',rest:{c:180,i:90},custom:[],hidden:[],templates:[],setup:{},notes:{},body:[],votes:{},w:DEFW(),autoBackup:true,lastBackup:0,active:null,u:0},sessions:{}});
 let S=null;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!S.profile||!S.sessions)S=DEF();
 const P=()=>S.profile;
@@ -546,6 +548,8 @@ const exById=id=>lib().find(e=>e.id===id)||{id,name:'Removed exercise',mus:'full
 function haveSet(){const h=new Set(P().equip);if(h.has('pull'))h.add('hang');if(h.has('incl'))h.add('bench');if(h.has('xover'))h.add('cable');return h}
 const canDo=(ex,h)=>ex.eq.every(x=>h.has(x));
 const isHidden=id=>P().hidden.includes(id);
+const vote=id=>(P().votes||{})[id]||0;
+const VW={1:4,0:1,'-1':.25};
 const KG=0.45359237,U=()=>P().unit;
 const toU=kg=>U()==='lb'?kg/KG:kg,fromU=x=>U()==='lb'?x*KG:x;
 const fw=kg=>String(Math.round(toU(kg||0)*10)/10);
@@ -628,7 +632,7 @@ function nextDay(){const r=ROT[P().split]||ROT.ppl;let best=r[0],bt=Infinity;for
 function plan(day,sw){const h=haveSet(),L=lib().filter(e=>canDo(e,h)&&!isHidden(e.id)),fr=freq(),used=new Set(),o=[];
  SL[day].forEach((sl,k)=>{if(o.length>=5)return;const[m,t,g]=sl.split(' ');const ok=e=>e.mus===m&&(e.type==='i'?'i':'c')===t&&!used.has(e.id);
   let c=L.filter(e=>ok(e)&&(!g||TAG[g].test(e.name)));if(!c.length)c=L.filter(ok);if(!c.length)return;
-  c.sort((a,b)=>(fr[b.id]||0)-(fr[a.id]||0)||a.i-b.i);const e=c[(sw[k]||0)%c.length];used.add(e.id);o.push({k,e,n:c.length})});return o}
+  c.sort((a,b)=>vote(b.id)-vote(a.id)||(fr[b.id]||0)-(fr[a.id]||0)||a.i-b.i);const e=c[(sw[k]||0)%c.length];used.add(e.id);o.push({k,e,n:c.length,c})});return o}
 
 /* ---------- your setup: rack, bench, pulley, plates ---------- */
 const FLOOR=['deadlift','sumo','clean','snatch','trapdl'];
@@ -743,7 +747,7 @@ function vSession(s){
  return h}
 
 function filterLib(q,m,mine){const h=haveSet(),w=q.toLowerCase().split(/\s+/).filter(Boolean);return lib().filter(e=>(m==='all'||m==='hidden'&&isHidden(e.id)||e.mus===m)&&(!mine||canDo(e,h))&&w.every(x=>(e.name+' '+e.mus+' '+eqNames(e)).toLowerCase().includes(x))).sort((a,b)=>a.name.localeCompare(b.name))}
-function libRows(L,act,mark){const h=haveSet();if(!L.length)return'<p class="mute">No exercises match.</p>';return L.map(e=>{const miss=e.eq.filter(x=>!h.has(x));const E=act==='ex'?est(e.id,false).v:0;return`<div class="ex">${plateIc(e)}<div class="grow"><button class="nm" data-act="${act}" data-ex="${e.id}">${esc(e.name)}${isHidden(e.id)?'<span class="tag h">Hidden</span>':''}${mark&&mark.has(e.id)?'<span class="tag">Added</span>':''}</button><div class="meta">${MUS[e.mus]||''} · ${esc(eqNames(e))}${E?` · max ≈ ${fw(E)} ${U()}`:''}</div>${miss.length?`<div class="need">Needs ${miss.map(x=>EQL[x]).join(', ')}</div>`:''}</div></div>`}).join('')}
+function libRows(L,act,mark){const h=haveSet();if(!L.length)return'<p class="mute">No exercises match.</p>';return L.map(e=>{const miss=e.eq.filter(x=>!h.has(x));const E=act==='ex'?est(e.id,false).v:0;return`<div class="ex">${plateIc(e)}<div class="grow"><button class="nm" data-act="${act}" data-ex="${e.id}">${esc(e.name)}${isHidden(e.id)?'<span class="tag h">Hidden</span>':vote(e.id)>0?'<span class="tag" style="background:var(--ok);color:#062b15">More often</span>':vote(e.id)<0?'<span class="tag s">Less often</span>':''}${mark&&mark.has(e.id)?'<span class="tag">Added</span>':''}</button><div class="meta">${MUS[e.mus]||''} · ${esc(eqNames(e))}${E?` · max ≈ ${fw(E)} ${U()}`:''}</div>${miss.length?`<div class="need">Needs ${miss.map(x=>EQL[x]).join(', ')}</div>`:''}</div></div>`}).join('')}
 function vLibrary(){const L=filterLib(libQ,libM,libMine);return`<section><h2>Exercise library</h2><input id="q" class="field l" type="search" placeholder="Search ${lib().length} exercises" value="${esc(libQ)}" autocomplete="off" aria-label="Search exercises">
  <div class="chips" style="margin-top:12px">${['all',...Object.keys(MUS),'hidden'].map(m=>`<button class="chip" data-act="mus" data-m="${m}" aria-pressed="${m===libM}">${m==='all'?'All':m==='hidden'?'Hidden':MUS[m]}</button>`).join('')}</div>
  <div class="row"><button class="chip" data-act="mine" aria-pressed="${libMine}">Only my equipment</button><span class="mute small" id="cnt">${L.length} exercises</span></div>
@@ -889,6 +893,7 @@ function vSetup(){const p=P(),eq=new Set(p.equip);return`<section><h2>Your equip
  <label class="lb">Units</label>${seg('unit',[['kg','kg'],['lb','lb']])}
  <div class="row"><div class="grow"><label class="lb" for="restc">Rest, compound</label><select id="restc" class="field l">${[60,90,120,150,180,240,300].map(v=>`<option value="${v}" ${p.rest.c==v?'selected':''}>${v/60} min</option>`).join('')}</select></div>
  <div class="grow"><label class="lb" for="resti">Rest, isolation</label><select id="resti" class="field l">${[30,45,60,75,90,120].map(v=>`<option value="${v}" ${p.rest.i==v?'selected':''}>${v} s</option>`).join('')}</select></div></div></section>
+ <section><h3>Liked and disliked</h3>${Object.keys(p.votes||{}).length?`<div class="card" style="padding:4px 16px;margin-bottom:8px">${Object.entries(p.votes).sort((a,b)=>b[1]-a[1]).map(([id,v])=>`<div class="ex"><div class="grow"><b>${esc(exById(id).name)}</b><div class="meta">${v>0?'Suggested more often':'Suggested less often'}</div></div><button class="lnk" data-act="vote" data-ex="${id}" data-v="${v}">Reset</button></div>`).join('')}</div>`:'<p class="mute">None yet. Use the up and down arrows on an exercise page.</p>'}</section>
  <section><h3>Hidden exercises</h3>${p.hidden.length?`<div class="card" style="padding:4px 16px">${p.hidden.map(id=>`<div class="ex"><div class="grow"><b>${esc(exById(id).name)}</b></div><button class="lnk" data-act="unhide" data-ex="${id}">Show again</button></div>`).join('')}</div>`:'<p class="mute">None. Tap the eye icon on a suggestion, or Hide in an exercise\'s page, and it won\'t be suggested again.</p>'}</section>
  <section class="card"><h3>Add your own exercise</h3><label class="lb" for="cn">Name</label><input id="cn" class="field l" autocomplete="off">
  <div class="row"><div class="grow"><label class="lb" for="cm">Muscle</label><select id="cm" class="field l">${Object.entries(MUS).map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select></div><div class="grow"><label class="lb" for="ct">Type</label><select id="ct" class="field l"><option value="c">Compound</option><option value="i">Isolation</option></select></div></div>
@@ -921,6 +926,7 @@ function openEx(id){const ex=exById(id),r=rec(ex),E=est(id,false),H=hist(id,fals
  ${(()=>{const b=bests(ex.id);if(!b.byW.length)return'';const bw=lt(ex)==='bw'&&!b.w;return`<div class="card" style="margin-top:12px"><h3 style="font-size:20px">Your records</h3><div class="stats" style="margin-top:8px">${bw?`<div><div class="big gold" style="font-size:28px">${b.reps}</div><span class="small mute">most reps</span></div>`:`<div><div class="big gold" style="font-size:28px">${fw(b.e1)}</div><span class="small mute">est. max ${U()}</span></div><div><div class="big" style="font-size:28px">${fw(b.w)}</div><span class="small mute">heaviest${lt(ex)==='cable'?' stack':''} × ${b.wr}</span></div><div><div class="big" style="font-size:28px">${b.reps}</div><span class="small mute">most reps</span></div>`}</div></div>`})()}
  <label class="lb" for="exnote">Your note for this exercise</label><textarea id="exnote" class="field" data-ex="${ex.id}" style="height:72px;font-size:16px" placeholder="e.g. wide grip feels better on my shoulder">${esc((P().notes||{})[ex.id]||'')}</textarea>
  ${steps.length||ed?`<div class="setup" style="margin-top:12px"><h3>Set up your gym</h3>${steps.length?`<ol>${steps.map(s=>`<li>${s}</li>`).join('')}</ol>`:''}${ed}</div>`:''}
+ <div class="vote"><span class="small mute grow">How often should the coach suggest this?</span><button class="icon${vote(id)>0?' on up':''}" data-act="vote" data-ex="${id}" data-v="1" aria-pressed="${vote(id)>0}" aria-label="Suggest more often">${IC.up}</button><button class="icon${vote(id)<0?' on dn':''}" data-act="vote" data-ex="${id}" data-v="-1" aria-pressed="${vote(id)<0}" aria-label="Suggest less often">${IC.dn}</button></div>
  ${guideHtml(ex)}
  ${E.ser.length>1?`<h3 style="margin-top:20px">Estimated max</h3><svg id="chart" class="chart" height="170" role="img" aria-label="Estimated one-rep max over time"></svg>`:''}
  <h3 style="margin-top:20px">History</h3>${H.length?H.map(x=>`<div class="ex"><span class="grow small">${fd(x.d)}</span><span class="small">${x.sets.map(s=>(s.w?fw(s.w)+'×':'')+s.r+(s.rpe?` @${s.rpe}`:'')).join(', ')}</span></div>`).join(''):'<p class="mute">Not logged yet.</p>'}
@@ -961,7 +967,7 @@ const A={
  go:b=>{const v=b.dataset.v;closeSheet();if(v===view){scrollTo({top:0,behavior:'smooth'});return}view=v;render('enter');scrollTo(0,0)},
  day:b=>{planDay=b.dataset.d;swaps={};render('shuf')},
  swap:b=>{const k=b.dataset.k;swaps[k]=(swaps[k]||0)+1;render('shuf')},
- regen:()=>{const d=planDay||nextDay();plan(d,swaps).forEach(({k,n})=>{if(n>1)swaps[k]=(swaps[k]||0)+1+Math.floor(Math.random()*(n-1))});render('shuf');toast('Fresh workout generated')},
+ regen:()=>{const d=planDay||nextDay(),pl=plan(d,swaps),taken=new Set(pl.map(x=>x.e.id));pl.forEach(({k,e,c})=>{const opts=c.filter(x=>x.id===e.id||!taken.has(x.id)).filter(x=>x.id!==e.id);if(!opts.length)return;const tot=opts.reduce((a,x)=>a+VW[vote(x.id)],0);let r=Math.random()*tot,pick=opts[opts.length-1];for(const x of opts){r-=VW[vote(x.id)];if(r<=0){pick=x;break}}taken.delete(e.id);taken.add(pick.id);swaps[k]=c.indexOf(pick)});render('shuf');toast('Fresh workout generated')},
  hide:b=>{const id=b.dataset.ex,p=P();if(!p.hidden.includes(id))p.hidden.push(id);touchP();closeSheet();render(view==='today'?'shuf':'');toast(exById(id).name+' won\'t be suggested','Undo',()=>{p.hidden=p.hidden.filter(x=>x!==id);touchP();render()})},
  unhide:b=>{const id=b.dataset.ex;P().hidden=P().hidden.filter(x=>x!==id);touchP();if(!sh.hidden)openEx(id);render();toast(exById(id).name+' can be suggested again')},
  start:()=>{const d=planDay||nextDay();newSession(d,plan(d,swaps).map(p=>p.e))},
@@ -1011,6 +1017,7 @@ const A={
   let any=false;for(const[k,,u]of BM){const v=parseFloat(($('#bf-'+k).value||'').replace(',','.'));if(!isNaN(v)&&v>0){e[k]=u==='w'?fromU(v):u==='%'?v:fromL(v);any=true}}
   if(!any){toast('Enter at least one number');return}P().body=(P().body||[]).filter(x=>x.id!==e.id);P().body.push(e);touchP();closeSheet();render();toast('Saved')},
  bdel:b=>{if(!armed(b,'Tap again'))return;P().body=(P().body||[]).filter(x=>x.id!==b.dataset.id);touchP();closeSheet();render()},
+ vote:b=>{const id=b.dataset.ex,v=+b.dataset.v,V=P().votes=P().votes||{};V[id]=V[id]===v?0:v;if(!V[id])delete V[id];touchP();if(!sh.hidden)openEx(id);render();toast(V[id]>0?exById(id).name+' will come up more often':V[id]<0?exById(id).name+' will come up less often':'Back to normal')},
  hv:b=>{hv=b.dataset.v;render()},
  hr:b=>{hr=+b.dataset.v;render()},
  hm:b=>{hm=b.dataset.k;render()},
