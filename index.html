@@ -571,11 +571,11 @@ function worksHtml(exs){if(!GD||!exs.length)return'';const ks=musKeys(exs);
 /* ---------- state ---------- */
 const KEY='liftcoach.v1';
 const DEFW=()=>({db:[],kb:[],plates:{},bumpers:{},bars:{},cable:{step:null,max:null,ratio:1,att:{},barWt:null},bench:{backs:[0,15,30,45,60,75,90],seats:[0]}});
-const DEF=()=>({profile:{kind:'profile',equip:[],unit:'kg',goal:'hypertrophy',split:'ppl',shAdd:'0',shStage:1,shPrev:'hypertrophy',rest:{c:180,i:90},custom:[],hidden:[],templates:[],setup:{},notes:{},body:[],votes:{},dur:45,w:DEFW(),autoBackup:true,lastBackup:0,active:null,u:0},sessions:{}});
+const DEF=()=>({profile:{kind:'profile',equip:[],unit:'kg',goal:'hypertrophy',split:'ppl',shAdd:'0',shStage:1,rest:{c:180,i:90},custom:[],hidden:[],templates:[],setup:{},notes:{},body:[],votes:{},dur:45,w:DEFW(),autoBackup:true,lastBackup:0,active:null,u:0},sessions:{}});
 let S=null;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!S.profile||!S.sessions)S=DEF();
 const P=()=>S.profile;
-function norm(){const p=P(),d=DEF().profile;for(const k in d)if(p[k]==null)p[k]=d[k];const w=DEFW();for(const k in w)if(p.w[k]==null)p.w[k]=w[k];for(const k in w.cable)if(p.w.cable[k]===undefined)p.w.cable[k]=w.cable[k];for(const k in w.bench)if(p.w.bench[k]==null)p.w.bench[k]=w.bench[k]}
+function norm(){const p=P(),d=DEF().profile;{const G=['strength','hypertrophy','general'];if(!G.includes(p.goal))p.goal=G.includes(p.shPrev)?p.shPrev:'hypertrophy'}delete p.shPrev;for(const k in d)if(p[k]==null)p[k]=d[k];const w=DEFW();for(const k in w)if(p.w[k]==null)p.w[k]=w[k];for(const k in w.cable)if(p.w.cable[k]===undefined)p.w.cable[k]=w.cable[k];for(const k in w.bench)if(p.w.bench[k]==null)p.w.bench[k]=w.bench[k]}
 norm();
 let DB=null,UID=null,LV=0;const dirty=new Set();let ft=0;
 function save(doc){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(doc){dirty.add(doc);clearTimeout(ft);ft=setTimeout(flush,700)}}
@@ -641,7 +641,6 @@ function freq(){const f={};for(const s of sessList())for(const it of s.items)if(
 
 /* ---------- coach ---------- */
 const TG={strength:{c:[4,3,6],i:[3,8,12]},hypertrophy:{c:[3,6,10],i:[3,10,15]},general:{c:[3,8,12],i:[3,12,15]}};
-TG.run=TG.cycle=TG.shoulder=TG.general;
 /* Programs: each slot is [exercises it rotates through, [sets, low, high, 'e' = each side], fallbacks if you can't do any of the first list] */
 const PROG={
  run:{runa:[[['Back Squat','Front Squat'],[4,4,6]],[['Trap Bar Deadlift','Romanian Deadlift'],[4,4,6],['Dumbbell Romanian Deadlift']],[['Barbell Bulgarian Split Squat','Barbell Reverse Lunge'],[3,6,8,'e'],['Bulgarian Split Squat']],[['Single-Leg Calf Raise','Standing Calf Raise (Barbell)'],[3,8,12],['Dumbbell Calf Raise']],[['Seated Calf Raise (Dumbbell)'],[3,10,15]],[['Nordic Curl'],[3,4,6]],[['Pallof Press','Cable Woodchop'],[3,8,12,'e'],['Band Pallof Press']]],
@@ -655,13 +654,19 @@ const SHADD=[[['Dumbbell External Rotation','Cable External Rotation'],[2,10,15,
 const SHSTAGE=['','Calm','Rebuild','Strengthen','Back to lifting'];
 const HOLD=new Set(['Copenhagen Plank','Side Plank','Suitcase Carry','Isometric External Rotation','Isometric Internal Rotation','Isometric Shoulder Abduction']);
 const isHold=ex=>HOLD.has(ex.name);
-const progDays=()=>{const g=P().goal;return g==='shoulder'?['sh'+Math.min(3,P().shStage||1)]:Object.keys(PROG[g]||{})};
+const PLABEL={run:'Running',cycle:'Cycling',shoulder:'Shoulder rehab'};
+const shDay=()=>'sh'+Math.min(3,P().shStage||1);
+const progOf=d=>Object.keys(PROG).find(g=>d in PROG[g]);
+/* the workout of a plan that's due: the one done least recently (shoulder: your current stage) */
+const dueDay=g=>{if(g==='shoulder')return shDay();const ds=Object.keys(PROG[g]);let best=ds[0];for(const d of ds)if(lastDay(d)<lastDay(best))best=d;return best};
 const isProgDay=d=>Object.values(PROG).some(p=>d in p);
-const shAddOn=()=>P().shAdd==='1'&&P().goal!=='shoulder';
+const shAddOn=()=>P().shAdd==='1';
+/* which workout the coach is prescribing for: the one in progress, else the one picked on Today */
+const ctxDay=()=>{const s=cur();return s?s.day:(planDay||nextDay())};
 /* the prescription for an exercise under the current plan, if the plan sets one */
-function rxFor(ex){const g=P().goal,days=g==='shoulder'?['sh'+Math.min(3,P().shStage||1)]:Object.keys(PROG[g]||{});for(const d of days)for(const sl of PROG[g][d])if(sl[0].includes(ex.name)||(sl[2]||[]).includes(ex.name))return sl[1];if(shAddOn())for(const sl of SHADD)if(sl[0].includes(ex.name))return sl[1];return null}
+function rxFor(ex){const d=ctxDay(),g=progOf(d);if(g)for(const sl of PROG[g][d])if(sl[0].includes(ex.name)||(sl[2]||[]).includes(ex.name))return sl[1];if(shAddOn())for(const sl of SHADD)if(sl[0].includes(ex.name))return sl[1];return null}
 function rec(ex){
- const iso=ex.type==='i',rx=rxFor(ex),[sets,lo,hi]=rx||(TG[P().goal]||TG.general)[iso?'i':'c'],hold=isHold(ex),un=hold?' s':' reps',stp=hold?5:1;
+ const iso=ex.type==='i',rx=rxFor(ex),[sets,lo,hi]=rx||(TG[P().goal]||TG.hypertrophy)[iso?'i':'c'],hold=isHold(ex),un=hold?' s':' reps',stp=hold?5:1;
  const o={sets,lo,hi,reps:iso||hold?lo:Math.round((lo+hi)/2),w:null,note:'',e1:0,each:!!(rx&&rx[3]),hold};
  const H=hist(ex.id,true);
  if(!H.length&&hold){o.note=`New hold. Start with ${lo} seconds${o.each?' each side':''} and build to ${hi}.`;return o}
@@ -694,7 +699,7 @@ const TAG={v:/Pull-Up|Chin|Pulldown/,h:/Row/,rear:/Rear|Face Pull|Reverse Cable|
 function lastHit(ms){let t=0;for(const s of sessList())for(const it of s.items)if(ms.includes(exById(it.ex).mus)&&it.sets.some(done))t=Math.max(t,s.start);return t}
 function lastDay(d){let t=0;for(const s of sessList())if(s.day===d&&s.items.some(it=>it.sets.some(done)))t=Math.max(t,s.start);return t}
 function lastDone(){const m={};for(const s of sessList())for(const it of s.items)if(it.sets.some(done))m[it.ex]=Math.max(m[it.ex]||0,s.start);return m}
-function nextDay(){const pd=progDays();if(pd.length){let best=pd[0];for(const d of pd)if(lastDay(d)<lastDay(best))best=d;return best}const r=ROT[P().split]||ROT.ppl;let best=r[0],bt=Infinity;for(const d of r){const t=lastHit(GR[d]);if(t<bt){bt=t;best=d}}return best}
+function nextDay(){const r=ROT[P().split]||ROT.ppl;let best=r[0],bt=Infinity;for(const d of r){const t=lastHit(GR[d]);if(t<bt){bt=t;best=d}}return best}
 /* ---------- workout length ---------- */
 const DURS=[15,30,45,60];
 const durSets=()=>P().dur<=15?2:null;
@@ -805,8 +810,8 @@ function vToday(){
  if(lastSum)h+=`<div class="sum"><h3>Workout done</h3><p style="margin:4px 0 0">${lastSum.sets} set${lastSum.sets===1?'':'s'} · ${fw(lastSum.vol)} ${U()} moved · ${lastSum.mins} min${lastSum.prs.length?`<br><b>New best:</b> ${lastSum.prs.map(esc).join(', ')}`:''}</p>${DL&&!lastSum.bk?'<button class="btn ghost" style="margin-top:10px;background:rgba(0,0,0,.12);color:#14161a" data-act="backup">Save backup to Files</button>':lastSum.bk?'<p class="small" style="margin:6px 0 0">Backup saved to Files.</p>':''}</div>`;
  if(!P().equip.length)return h+`<section class="card"><h2>Start here</h2><p>Tell the coach what equipment you have. It will only suggest exercises you can actually do.</p><button class="btn" data-act="go" data-v="setup" data-s="gym">Set up my equipment</button></section>`;
  const day=planDay||nextDay(),pl=plan(day,swaps);
- h+=`<section><div class="hl"><h2>Next up: ${DN[day]}</h2>${pl.length||extras.length?`<span class="small mute" style="white-space:nowrap">about ${Math.max(5,Math.round(((pl.secs||0)+extras.reduce((a,id)=>a+exSecs(exById(id),false),0))/300)*5)} min</span>`:''}</div><p class="mute" style="margin:-4px 0 12px">${GR[day].slice(0,3).map(m=>MUS[m]).join(', ')} · last trained ${ago(lastHit(GR[day]))}</p>${day.startsWith('sh')?`<p class="note" style="margin:-4px 0 12px">Shoulder rehab, stage ${Math.min(3,P().shStage||1)}: ${SHSTAGE[Math.min(3,P().shStage||1)]}. ${P().shStage>1?'Every other day.':'Daily, easy effort.'} Pain should stay mild and settle by the next morning. See a physio for sudden pain, weakness, numbness, or pain that keeps getting worse.</p>`:isProgDay(day)?`<p class="note" style="margin:-4px 0 12px">Exercises rotate each time; the coach picks the one you've done least recently. Lift on easy days, not before a hard session.</p>`:''}
- <div class="row" style="flex-wrap:nowrap;margin-bottom:12px"><select id="daysel" class="psel grow" aria-label="Workout type">${[...new Set([...(progDays().length?progDays():Object.keys(SL)),day])].map(d=>`<option value="${d}" ${d===day?'selected':''}>${DN[d]}</option>`).join('')}</select><select id="dursel" class="psel" aria-label="Workout length">${DURS.map(m=>`<option value="${m}" ${(P().dur||45)===m?'selected':''}>${m} min</option>`).join('')}</select></div>
+ h+=`<section><div class="hl"><h2>Next up: ${DN[day]}</h2>${pl.length||extras.length?`<span class="small mute" style="white-space:nowrap">about ${Math.max(5,Math.round(((pl.secs||0)+extras.reduce((a,id)=>a+exSecs(exById(id),false),0))/300)*5)} min</span>`:''}</div><p class="mute" style="margin:-4px 0 12px">${GR[day].slice(0,3).map(m=>MUS[m]).join(', ')} · last trained ${ago(lastHit(GR[day]))}</p>${day.startsWith('sh')?`<p class="note" style="margin:-4px 0 12px">Shoulder rehab, stage ${Math.min(3,P().shStage||1)}: ${SHSTAGE[Math.min(3,P().shStage||1)]}. ${(P().shStage||1)>1?'Every other day.':'Daily, easy effort.'} Move between stages in Setup → Coaching. Pain should stay mild and settle by the next morning. See a physio for sudden pain, weakness, numbness, or pain that keeps getting worse.</p>`:isProgDay(day)?`<p class="note" style="margin:-4px 0 12px">Takes turns with ${DN[Object.keys(PROG[progOf(day)]).find(d=>d!==day)]}. Exercises rotate each time; the coach picks the one you've done least recently. Lift on easy days, not before a hard session.</p>`:''}
+ <div class="row" style="flex-wrap:nowrap;margin-bottom:12px"><select id="daysel" class="psel grow" aria-label="Workout type">${Object.keys(SL).map(d=>`<option value="${d}" ${d===day?'selected':''}>${DN[d]}</option>`).join('')}${Object.keys(PROG).map(g=>`<option value="${g}" ${progOf(day)===g?'selected':''}>${PLABEL[g]}</option>`).join('')}</select><select id="dursel" class="psel" aria-label="Workout length">${DURS.map(m=>`<option value="${m}" ${(P().dur||45)===m?'selected':''}>${m} min</option>`).join('')}</select></div>
  <div class="card" style="padding:4px 16px" id="plan">${pl.length?pl.map(({k,e,n},i)=>{const rc=rec(e);return`${swO('swskip',`data-k="${k}"`,'Remove')}<div class="ex" style="--i:${i}">${plateIc(e)}<div class="grow"><button class="nm" data-act="ex" data-ex="${e.id}">${esc(e.name)}</button><div class="rec">${recTxt(e,rc)}</div></div>${n>1?`<button class="icon" data-act="swap" data-k="${k}" aria-label="Swap ${esc(e.name)}">${IC.swap}</button>`:''}</div>${swC}`}).join(''):`<p>Nothing fits this day with your equipment yet. Add some in Setup.</p>`}${extras.map((id,i)=>{const e=exById(id),rc=rec(e);return`${swO('xrm',`data-i="${i}"`,'Remove')}<div class="ex">${plateIc(e)}<div class="grow"><button class="nm" data-act="ex" data-ex="${e.id}">${esc(e.name)}<span class="tag s">Added</span></button><div class="rec">${recTxt(e,rc)}</div></div><button class="icon" data-act="xrm" data-i="${i}" aria-label="Take ${esc(e.name)} out">${IC.x}</button></div>${swC}`}).join('')}<button class="lnk" style="width:100%;text-align:left;padding:4px 0;min-height:48px" data-act="padd">+ Add exercise</button></div>
  ${worksHtml(pl.map(p=>p.e))}
  <div class="row" style="margin-top:14px;flex-wrap:nowrap"><button class="btn grow" data-act="start" ${pl.length||extras.length?'':'disabled'}>Start workout</button><button class="icon" style="width:48px;height:48px" data-act="regen" aria-label="New workout" ${pl.length?'':'disabled'}>${IC.dice}</button>${menu([['saveplan','Save as my workout'],['empty','Start an empty workout']],true)}</div></section>`;
@@ -973,15 +978,14 @@ function vWeights(){const eq=haveSet(),w=P().w,u=U();let h='';
  if(eq.has('incl')){const b=w.bench;h+=`<div class="card wcard"><h3>Adjustable bench</h3><label class="lb" style="margin-top:4px">Back settings</label><div class="chips wrapchips tight">${[0,15,20,30,45,60,70,75,80,85,90].map(a=>`<button class="chip" data-act="bang" data-k="backs" data-v="${a}" aria-pressed="${b.backs.includes(a)}">${a?a+'°':'Flat'}</button>`).join('')}</div><label class="lb">Seat settings</label><div class="chips wrapchips tight">${[0,5,10,15,20,25].map(a=>`<button class="chip" data-act="bang" data-k="seats" data-v="${a}" aria-pressed="${b.seats.includes(a)}">${a}°</button>`).join('')}</div><p class="note">The coach picks the closest setting your bench has.</p></div>`}
  return h?`<section><h3>Exactly what you own</h3><p class="note">The coach only recommends weights you can actually load.</p>${h}</section>`:''}
 const SHDESC=['','Gentle isometric holds: push out, in and up against a wall or doorway without moving. Daily, at easy effort, to calm the shoulder.','External and internal rotation, prone Y and T, face pulls, rows and wall slides. Start light at 12–15 reps, every other day.','Landmine or bottoms-up presses, push-up plus, rows, and heavier rotator cuff work at 6–8 reps, every other day.'];
-function vPlanNote(p){
- if(p.goal==='run')return`<p class="note">Two workouts that take turns: <b>Runner strength</b> (heavy squats and hinges, single-leg work, calves, soleus and Nordics) and <b>Runner power and stability</b> (jumps, step-ups, swings, Copenhagen planks, shins and carries). Each slot rotates through a few exercises, and every one keeps progressing. Lift on easy-run days, not before a hard session.</p>${shAddRow(p)}`;
- if(p.goal==='cycle')return`<p class="note">Two workouts that take turns: <b>Cyclist strength</b> (jumps, heavy squats and hinges, single-leg work, rows or pull-ups, core) and <b>Cyclist power</b> (cleans, jumps, hip thrusts or swings, presses, carries). The jumps in every workout are there for bone health, which cycling alone doesn't build.</p>${shAddRow(p)}`;
- if(p.goal==='shoulder'){const st=Math.min(3,p.shStage||1);return`<div class="card" style="margin:6px 0 10px;padding:12px 14px"><b>Stage ${st} of 4: ${SHSTAGE[st]}</b><p class="small" style="margin:6px 0">${SHDESC[st]}</p>
- <p class="note" style="margin:6px 0">Before moving on, check: this stage's exercises feel easy, pain during them stays mild, and your shoulder is no worse the next morning.${st===3?' Stage 4 puts you back on your normal plan with two shoulder exercises added to upper-body days.':''}</p>
- <div class="row"><button class="btn" data-act="shnext">${st===3?'Ready: back to lifting':'Ready: move to stage '+(st+1)}</button>${st>1?'<button class="btn ghost" data-act="shback">Go back a stage</button>':''}</div></div>
- <p class="note">General shoulder rehab, not a replacement for a physio. See one for sudden pain, weakness, numbness, or pain that keeps getting worse.</p>`}
- return`<label class="lb">Split</label>${seg('split',[['ppl','Push / pull / legs'],['ul','Upper / lower'],['full','Full body']])}${shAddRow(p)}`}
-const shAddRow=p=>`<label class="lb">Shoulder rehab add-on</label>${seg('shAdd',[['1','On'],['0','Off']])}<p class="note">Adds external rotation and a prone Y or T to ${p.goal==='run'||p.goal==='cycle'?'every workout':'upper-body days'}, 2 sets each.</p>`;
+function vPlanNote(p){const st=Math.min(4,p.shStage||1);
+ return`<label class="lb">Split</label>${seg('split',[['ppl','Push / pull / legs'],['ul','Upper / lower'],['full','Full body']])}
+ <p class="note"><b>Running</b>, <b>Cycling</b> and <b>Shoulder rehab</b> are in the workout menu on Today. Running and Cycling each have two workouts that take turns; picking one gives you whichever is due.</p>
+ <label class="lb">Shoulder rehab</label><div class="card" style="margin:0 0 10px;padding:12px 14px"><b>Stage ${st} of 4: ${SHSTAGE[st]}</b>${st<4?`<p class="small" style="margin:6px 0">${SHDESC[st]}</p>
+ <p class="note" style="margin:6px 0">Before moving on, check: this stage's exercises feel easy, pain during them stays mild, and your shoulder is no worse the next morning.${st===3?' Stage 4 is your normal training with the shoulder add-on switched on.':''}</p>`:`<p class="small" style="margin:6px 0">Back to your normal training, with the shoulder add-on below switched on.</p>`}
+ <div class="row">${st<4?`<button class="btn" data-act="shnext">${st===3?'Ready: back to lifting':'Ready: move to stage '+(st+1)}</button>`:''}${st>1?'<button class="btn ghost" data-act="shback">Go back a stage</button>':''}</div></div>
+ <p class="note">General shoulder rehab, not a replacement for a physio. See one for sudden pain, weakness, numbness, or pain that keeps getting worse.</p>${shAddRow(p)}`}
+const shAddRow=p=>`<label class="lb">Shoulder rehab add-on</label>${seg('shAdd',[['1','On'],['0','Off']])}<p class="note">Adds external rotation and a prone Y or T, 2 sets each, to upper-body days and to Running and Cycling workouts.</p>`;
 function vSetup(){const p=P(),eq=new Set(p.equip);
  const back=`<button class="back" data-act="go" data-v="setup" data-s="">‹ Setup</button>`;
  if(stab==='gym')return back+`<section><h2>Your equipment</h2><p class="mute" style="margin:0 0 10px">Tick what you can use. A quick start:</p>
@@ -990,7 +994,7 @@ function vSetup(){const p=P(),eq=new Set(p.equip);
  <div class="chips wrapchips">${EQ.map(([k,l])=>`<button class="chip" data-act="eq" data-k="${k}" aria-pressed="${eq.has(k)}">${l}</button>`).join('')}</div>
  <p class="note">${lib().filter(e=>canDo(e,haveSet())).length} of ${lib().length} exercises available.</p></section>
 ${vWeights()}`;
- if(stab==='coach')return back+` <section class="card"><h3>Coaching</h3><label class="lb">Goal</label>${seg('goal',[['strength','Strength'],['hypertrophy','Muscle'],['general','General fitness'],['run','Running'],['cycle','Cycling'],['shoulder','Shoulder rehab']])}
+ if(stab==='coach')return back+` <section class="card"><h3>Coaching</h3><label class="lb">Goal</label>${seg('goal',[['strength','Strength'],['hypertrophy','Muscle'],['general','General fitness']])}
  ${vPlanNote(p)}
  <label class="lb">Units</label>${seg('unit',[['kg','kg'],['lb','lb']])}
  <div class="row"><div class="grow"><label class="lb" for="restc">Rest, compound</label><select id="restc" class="field l">${[60,90,120,150,180,240,300].map(v=>`<option value="${v}" ${p.rest.c==v?'selected':''}>${v/60} min</option>`).join('')}</select></div>
@@ -1015,7 +1019,7 @@ ${vWeights()}`;
  const row=(s,title,sub)=>`<button class="navrow" data-act="go" data-v="setup" data-s="${s}"><span class="grow"><b>${title}</b><br><span class="small mute">${sub}</span></span><span class="chev">›</span></button>`;
  return`<section><h2 style="margin-bottom:12px">Setup</h2>
  ${row('gym','My gym',`${p.equip.length} kinds of equipment · ${nE} exercises available`)}
- ${row('coach','Coaching',`${p.goal==='run'?'Running plan':p.goal==='cycle'?'Cycling plan':p.goal==='shoulder'?`Shoulder rehab, stage ${Math.min(3,p.shStage||1)}`:`${{strength:'Strength',hypertrophy:'Muscle',general:'General fitness'}[p.goal]} · ${{ppl:'Push / pull / legs',ul:'Upper / lower',full:'Full body'}[p.split]}`}${shAddOn()?' · shoulder add-on':''} · ${p.unit}`)}
+ ${row('coach','Coaching',`${{strength:'Strength',hypertrophy:'Muscle',general:'General fitness'}[p.goal]} · ${{ppl:'Push / pull / legs',ul:'Upper / lower',full:'Full body'}[p.split]}${shAddOn()?' · shoulder add-on':''} · ${p.unit}`)}
  ${row('ex','My exercises',`${(p.custom||[]).length} added · ${nv} liked or disliked · ${p.hidden.length} hidden`)}
  ${row('data','Data',p.lastBackup?'Last backup '+fd(p.lastBackup):'No backup file yet')}</section>`}
 const V={today:vToday,library:vLibrary,progress:vProgress,setup:vSetup},VI=['today','library','progress','setup'];
@@ -1147,9 +1151,9 @@ const A={
  mine:()=>{libMine=!libMine;render()},
  eq:b=>{const p=P(),k=b.dataset.k;p.equip=p.equip.includes(k)?p.equip.filter(x=>x!==k):[...p.equip,k];touchP();render()},
  preset:b=>{P().equip=[...PRE[b.dataset.p]];touchP();render();toast('Equipment set. Now add the exact weights you own below.')},
- shnext:()=>{const p=P(),st=Math.min(3,p.shStage||1);if(st===3){p.shStage=4;p.goal=p.shPrev&&p.shPrev!=='shoulder'?p.shPrev:'hypertrophy';p.shAdd='1';toast('Back to your normal plan, with shoulder exercises added')}else{p.shStage=st+1;toast('Stage '+(st+1)+': '+SHSTAGE[st+1])}planDay=null;swaps={};touchP();render()},
- shback:()=>{const p=P();p.shStage=Math.max(1,Math.min(3,p.shStage||1)-1);planDay=null;swaps={};touchP();render()},
- set:b=>{const k=b.dataset.k,v=b.dataset.v,p=P();if(k==='goal'&&v==='shoulder'&&p.goal!=='shoulder'){p.shPrev=p.goal;if((p.shStage||1)>3)p.shStage=3}P()[k]=v;planDay=null;swaps={};touchP();render()},
+ shnext:()=>{const p=P(),st=Math.min(4,p.shStage||1);if(st>=4)return;if(st===3){p.shStage=4;p.shAdd='1';toast('Back to normal training, with shoulder exercises added')}else{p.shStage=st+1;toast('Stage '+(st+1)+': '+SHSTAGE[st+1])}planDay=null;swaps={};touchP();render()},
+ shback:()=>{const p=P();p.shStage=Math.max(1,(p.shStage||1)-1);planDay=null;swaps={};touchP();render()},
+ set:b=>{P()[b.dataset.k]=b.dataset.v;planDay=null;swaps={};touchP();render()},
  wt:b=>{const k=b.dataset.k,kg=fromU(+b.dataset.v),w=P().w;w[k]=hasW(w[k],kg)?w[k].filter(x=>Math.abs(x-kg)>=0.05):[...w[k],kg];touchP();render()},
  wrange:b=>{const k=b.dataset.k,f=parseFloat($('#'+k+'f').value),t=parseFloat($('#'+k+'t').value),st=parseFloat($('#'+k+'s').value)||INC[U()][k];if(isNaN(f)||isNaN(t)||t<f||st<=0||(t-f)/st>200){toast('Enter a from, to and step');return}const w=P().w;for(let v=f;v<=t+1e-9;v+=st){const kg=fromU(Math.round(v*100)/100);if(!hasW(w[k],kg))w[k].push(kg)}touchP();render();toast('Weights added')},
  wclear:b=>{if(!armed(b,'Tap again'))return;P().w[b.dataset.k]=[];touchP();render()},
@@ -1215,7 +1219,7 @@ document.addEventListener('change',e=>{const t=e.target,w=P().w;if(t.classList.c
  if(t.id==='cbarwt'){const v=parseFloat(t.value);w.cable.barWt=isNaN(v)?null:fromU(v);touchP()}
  if(t.id.startsWith('su-')){const sid=$('#sheet [data-act=subk],#sheet [data-ex]');const exid=sid&&sid.dataset.ex;if(exid){const s=P().setup[exid]=P().setup[exid]||{},k=t.id.slice(3),v=t.value.trim();if(v)s[k]=k==='pulley'?v.slice(0,12):Math.max(0,Math.min(99,parseInt(v,10)||0));else delete s[k];touchP();render();if(cur())toast('Saved for every '+exById(exid).name)}}
  if(t.id==='hxsel'){hx=t.value;render()}
- if(t.id==='daysel'){planDay=t.value;swaps={};skipK.clear();render('shuf')}
+ if(t.id==='daysel'){planDay=PROG[t.value]?dueDay(t.value):t.value;swaps={};skipK.clear();render('shuf')}
  if(t.id==='dursel'){P().dur=+t.value;swaps={};skipK.clear();touchP();render('shuf')}
  if(t.id==='restc'||t.id==='resti'){P().rest[t.id==='restc'?'c':'i']=+t.value;touchP()}
  if(t.id.startsWith('bar-')){const v=parseFloat(t.value);w.bars[t.id.slice(4)]=isNaN(v)?null:fromU(v);touchP()}
