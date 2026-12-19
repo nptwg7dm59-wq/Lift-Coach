@@ -628,19 +628,22 @@ const sessList=()=>Object.values(S.sessions).filter(s=>!s.deleted&&s.items).sort
 const done=s=>s.done&&s.r>0;
 const cur=()=>S.sessions[P().active];
 const sTitle=s=>s.title||DN[s.day]||'Workout';
-function hist(id,skipActive){const o=[];for(const s of sessList()){if(skipActive&&s.id===P().active)continue;for(const it of s.items)if(it.ex===id){const sets=it.sets.filter(done);if(sets.length)o.push({d:s.start,sets})}}return o}
+function hist(id,skipActive){const o=[],ex=exById(id),cv=canOne(ex),now=cv?(oneStack(ex)?1:2):0;for(const s of sessList()){if(skipActive&&s.id===P().active)continue;for(const it of s.items)if(it.ex===id){let sets=it.sets.filter(done);if(cv)sets=sets.map(x=>{const m=x.one==null?2:x.one?1:2;return m===now?x:{...x,w:(x.w||0)*m/now,one:now===1}});if(sets.length)o.push({d:s.start,sets})}}return o}
 /* ---------- cables: stack setting in, handle load out ---------- */
 const CAB={'Standing Cable Chest Press':'mid handle 2 flat','Single-Arm Cable Press':'mid handle 1 flat','Cable Fly (Mid)':'chest handle 2 flat','Cable Crossover (High to Low)':'high handle 2 flat','Cable Crossover (Low to High)':'low handle 2 flat','Incline Cable Fly':'low handle 2 flat','Single-Arm Cable Fly':'chest handle 1 flat','Lat Pulldown':'high bar 2c down','Close-Grip Lat Pulldown':'high handles 2c down','Single-Arm Lat Pulldown':'high handle 1 down','Kneeling Single-Arm Pulldown':'high handle 1 down','Seated Cable Row':'low handles 2c flat','Wide-Grip Cable Row':'low bar 2c flat','Single-Arm Cable Row':'chest handle 1 flat','Half-Kneeling Cable Row':'chest handle 1 flat','Straight-Arm Pulldown':'high bar 2c down','Cable Pullover (Rope)':'high rope 2c down','Cable Shrug':'low bar 2c up','Cable Upright Row':'low bar 2c up','Cable Lateral Raise':'low handle 1 flat','Behind-the-Back Cable Lateral Raise':'low handle 1 flat','Cable Y-Raise':'low none 2 flat','Face Pull':'face rope 2c flat','Reverse Cable Fly':'shoulder none 2 flat','Single-Arm Cable Rear Delt Fly':'shoulder handle 1 flat','Cable Front Raise':'low handle 1 flat','Cable External Rotation':'elbow handle 1 flat','Cable Internal Rotation':'elbow handle 1 flat','Cable Curl':'low bar 2c up','Bayesian Cable Curl':'low handle 1 flat','Rope Hammer Curl':'low rope 2c up','Overhead Cable Curl':'high handle 2 flat','Single-Arm Cable Curl':'low handle 1 flat','Lying Cable Curl':'low bar 2c flat','Rope Pushdown':'high rope 2c down','Tricep Pushdown (Bar)':'high bar 2c down','Overhead Cable Extension (Rope)':'high rope 2c flat','Single-Arm Reverse-Grip Pushdown':'high handle 1 down','Cable Kickback':'low handle 1 flat','Cross-Body Cable Extension':'high none 2 flat','Cable Skull Crusher':'low bar 2c flat','Cable Goblet Squat':'low handles 2c flat','Cable Romanian Deadlift':'low bar 2c up','Cable Standing Leg Curl':'low ankle 1 flat','Cable Pull-Through':'low rope 2c flat','Cable Kickback (Glute)':'low ankle 1 flat','Cable Hip Abduction':'low ankle 1 flat','Cable Hip Adduction':'low ankle 1 flat','Cable Calf Raise':'low bar 2c up','Cable Crunch':'high rope 2c down','Pallof Press':'chest handle 1 flat','Cable Woodchop':'high handle 1 flat','Cable Wrist Curl':'low bar 2c up','Reverse-Grip Lat Pulldown':'high bar 2c down','Cable Knee Drive':'low ankle 1 flat','Standing Cable Core Twist':'chest handle 1 flat','Cable Shoulder Press':'low handle 2 flat','Squat to Cable Row':'low handles 2c flat','Cable Preacher Curl':'low bar 2c up'};
-function cab(ex){const[pos,att,n,d]=(CAB[ex.name]||'chest handle 1 flat').split(' ');return{pos,att,n,dir:d,both:n!=='1',joined:n==='2c'}}
+/* exercises where both cables clip together can also be done on one stack (your choice, saved per exercise) */
+const canOne=ex=>lt(ex)==='cable'&&(CAB[ex.name]||'').split(' ')[2]==='2c';
+const oneStack=ex=>canOne(ex)&&!!(P().setup[ex.id]||{}).one;
+function cab(ex){const[pos,att,n,d]=(CAB[ex.name]||'chest handle 1 flat').split(' '),one=n==='2c'&&oneStack(ex);return{pos,att,n,dir:d,both:n!=='1'&&!one,joined:n==='2c'&&!one,one}}
 const cRatio=()=>P().w.cable.ratio||1;
 const cBarWt=()=>P().w.cable.barWt||0;
 function barAdj(ex){const c=cab(ex);if(c.att!=='bar')return 0;return c.dir==='up'?cBarWt():c.dir==='down'?-cBarWt():0}
 /* what you actually move at the handle, from the stack number you set (both stacks set the same when two are used) */
 const BWLOAD=['pull-up','chin-up','neutral-grip-pull-up','weighted-pull-up','dip-chest','dip-triceps','weighted-dip'];
 const bwNow=()=>{const L=(P().body||[]).filter(b=>b.bw).sort((a,b)=>b.d-a.d);return L.length?L[0].bw:0};
-const eff=(ex,w)=>BWLOAD.includes(ex.id)?(w||0)+bwNow():lt(ex)!=='cable'?(w||0):Math.max(0,(w||0)*(cab(ex).both?2:1)/cRatio()+barAdj(ex));
+const eff=(ex,w,st)=>BWLOAD.includes(ex.id)?(w||0)+bwNow():lt(ex)!=='cable'?(w||0):Math.max(0,(w||0)*(st&&st.one!=null&&canOne(ex)?(st.one?1:2):cab(ex).both?2:1)/cRatio()+barAdj(ex));
 const stackFor=(ex,e)=>BWLOAD.includes(ex.id)?Math.max(0,e-bwNow()):lt(ex)!=='cable'?e:Math.max(0,(e-barAdj(ex))*cRatio()/(cab(ex).both?2:1));
-const e1=(s,ex)=>{const w=ex?eff(ex,s.w):s.w;return w>0&&s.r>0&&s.r<=15?w*(1+(s.r+10-(s.rpe||8))/30):0};
+const e1=(s,ex)=>{const w=ex?eff(ex,s.w,s):s.w;return w>0&&s.r>0&&s.r<=15?w*(1+(s.r+10-(s.rpe||8))/30):0};
 function est(id,skip){let v=0;const ser=[],ex=exById(id);for(const h of hist(id,skip)){const b=Math.max(...h.sets.map(s=>e1(s,ex)));if(!b)continue;v=v?v*.4+b*.6:b;ser.push({d:h.d,v,b})}return{v,ser}}
 function freq(){const f={};for(const s of sessList())for(const it of s.items)if(it.sets.some(done))f[it.ex]=(f[it.ex]||0)+1;return f}
 
@@ -755,10 +758,11 @@ function attTxt(c,u){const a=P().w.cable.att||{},has=k=>(a[k]||0)>0;
  return 'no attachment: hold the cable ends just above the stoppers'}
 function setupSteps(ex,r){const u=U(),v=setupVals(ex),o=[],k=gk(ex),t=lt(ex),eq=haveSet();
  if(t==='cable'){const c=cab(ex),ratio=cRatio();
-  o.push(c.joined?`Turn both arms <b class="k">inward to face each other</b>, set them ${POSTXT[c.pos]}, and clip the two cables together with a carabiner. Attach ${attTxt(c,u)}.`:c.both?`Set <b class="k">both arms ${POSTXT[c.pos]}</b>, angled slightly out. Use ${attTxt(c,u)}.`:`Set <b class="k">one arm ${POSTXT[c.pos]}</b> and clip ${attTxt(c,u)}.`);
+  o.push(c.one?`Set <b class="k">one arm ${POSTXT[c.pos]}</b>, facing you, and attach ${attTxt(c,u)}. You're using <b class="k">one stack</b> for this exercise.`:c.joined?`Turn both arms <b class="k">inward to face each other</b>, set them ${POSTXT[c.pos]}, and clip the two cables together with a carabiner. Attach ${attTxt(c,u)}.`:c.both?`Set <b class="k">both arms ${POSTXT[c.pos]}</b>, angled slightly out. Use ${attTxt(c,u)}.`:`Set <b class="k">one arm ${POSTXT[c.pos]}</b> and clip ${attTxt(c,u)}.`);
   if(v.pulley)o.push(`Your saved pulley position: <b class="k">${esc(v.pulley)}</b>.`);
   if(r&&r.w)o.push(`Set ${c.both?'<b class="k">both stacks</b>':'the stack'} to <b class="k">${fw(r.w)} ${u}</b>${c.both?' each':''}. ${ratio>1?`With the ${ratio}:1 pulleys, `:''}that's about <b class="k">${fw(eff(ex,r.w))} ${u}</b> at the handle${barAdj(ex)>0?`, counting the bar's ${fw(cBarWt())} ${u} you lift`:barAdj(ex)<0?`, after the bar's ${fw(cBarWt())} ${u} helps you down`:''}.`);
-  else o.push(`Weights you log here are the <b class="k">stack number</b>${c.both?' (set both stacks the same)':''}. The coach does the pulley maths for your progress.`)}
+  else o.push(`Weights you log here are the <b class="k">stack number</b>${c.both?' (set both stacks the same)':''}. The coach does the pulley maths for your progress.`);
+if(c.one&&r&&r.w){const L=loads(ex);if(L&&r.w>=L[L.length-1]-0.01)o.push(`That's the <b class="k">top of the stack</b>. If you need more, switch this exercise to both stacks below.`)}}
  if(usesRack(ex)){const fl=['squat','frontsq','ohp','ohs'].includes(k),bn=['bench','incline','closebench'].includes(k);
   o.push(v.j?`J-cups in hole <b class="k">${esc(v.j)}</b>.`:`J-cups: ${bn?'so you can unrack with arms almost straight while lying down':fl?'about mid-chest height, so you unrack with a small knee bend':'about mid-thigh, so the bar is easy to lift off'}. Save the hole number below.`);
   if(k!=='rdl'&&k!=='curl'&&k!=='shrug')o.push(v.s?`Spotter arms in hole <b class="k">${esc(v.s)}</b>.`:`Spotter arms: ${bn?'just below where the bar touches your chest':'just below the bottom of your rep'}, so a missed rep lands on them. Save the hole number below.`)}
@@ -769,12 +773,12 @@ function setupSteps(ex,r){const u=U(),v=setupVals(ex),o=[],k=gk(ex),t=lt(ex),eq=
  if(k==='hipthrust'&&t==='bar'&&eq.has('pad'))o.push('Put the barbell pad on the bar before you roll it over your hips.');
  return o}
 const SVK=[];
-function setupEditor(ex){const v=setupVals(ex),b=P().w.bench,f=[];
+function setupEditor(ex){const v=setupVals(ex),b=P().w.bench,f=[];const oneH=canOne(ex)?`<label class="lb" style="margin-top:14px">Cable stacks</label><div class="chips wrapchips tight">${[[0,'Both stacks'],[1,'One stack']].map(([k,l])=>`<button class="chip" data-act="sustack" data-ex="${ex.id}" data-v="${k}" aria-pressed="${oneStack(ex)===!!k}">${l}</button>`).join('')}</div><p class="note" style="margin:4px 0 0">One stack is quicker to set up when it holds enough weight. The coach doubles the stack number to keep the same load${cRatio()>1?` with your ${cRatio()}:1 pulleys`:''}.</p>`:'';
  if(usesRack(ex))f.push(`<div><label for="su-j">J-cups hole</label><input id="su-j" class="field" inputmode="numeric" value="${esc(v.saved.j??'')}" placeholder="#"></div>`,`<div><label for="su-s">Spotter arms hole</label><input id="su-s" class="field" inputmode="numeric" value="${esc(v.saved.s??'')}" placeholder="#"></div>`);
  if(lt(ex)==='cable')f.push(`<div><label for="su-pulley">Pulley position</label><input id="su-pulley" class="field" value="${esc(v.saved.pulley??'')}" placeholder="e.g. 12"></div>`);
  let h=f.length?`<div class="sv">${f.join('')}</div>`:'';
  if(usesBench(ex)&&haveSet().has('incl'))h+=`<label class="lb" style="margin-top:10px">Bench back</label><div class="chips wrapchips tight">${b.backs.map(a=>`<button class="chip" data-act="subk" data-ex="${ex.id}" data-k="back" data-v="${a}" aria-pressed="${v.back===a}">${a?a+'°':'Flat'}</button>`).join('')}</div>${b.seats.length>1?`<label class="lb">Seat</label><div class="chips wrapchips tight">${b.seats.map(a=>`<button class="chip" data-act="subk" data-ex="${ex.id}" data-k="seat" data-v="${a}" aria-pressed="${v.seat===a}">${a}°</button>`).join('')}</div>`:''}`;
- return h?`<details class="h" ${Object.keys(v.saved).length?'':'open'}><summary><b class="grow">Save my settings</b><span class="small mute">remembered for every workout</span></summary>${h}</details>`:''}
+ return h?`<details class="h" ${Object.keys(v.saved).length?'':'open'}><summary><b class="grow">Save my settings</b><span class="small mute">remembered for every workout</span></summary>${h}</details>${oneH}`:oneH}
 /* ---------- feel: ripple, haptics, toasts ---------- */
 const hapEl=$('#hap');
 function buzz(){try{navigator.vibrate&&navigator.vibrate(8)}catch(e){}try{hapEl.click()}catch(e){}}
@@ -909,7 +913,7 @@ function musWeekly(){const W=weeks(),idx=new Map(W.map((w,i)=>[w,i])),sets={},vo
  for(const s of sessList()){const i=idx.get(wkStart(s.start));if(i==null)continue;for(const it of s.items){const ex=exById(it.ex);for(const x of it.sets.filter(done)){sets[ex.mus][i]++;vol[ex.mus][i]+=eff(ex,x.w)*x.r}}}
  return{W,sets,vol}}
 function exStats(){const W=weeks(),from=W[0],o={};for(const s of sessList()){if(s.start<from)continue;for(const it of s.items){const d=it.sets.filter(done);if(!d.length)continue;const ex=exById(it.ex),r=o[it.ex]=o[it.ex]||{id:it.ex,n:0,pts:[],sets:0,vol:0,top:0,last:0};
-  const b=Math.max(...d.map(x=>e1(x,ex)));r.n++;r.sets+=d.length;r.vol+=d.reduce((a,x)=>a+eff(ex,x.w)*x.r,0);r.top=Math.max(r.top,...d.map(x=>x.w||0));r.last=s.start;r.pts.push({d:s.start,b,v:d.reduce((a,x)=>a+eff(ex,x.w)*x.r,0),reps:Math.max(...d.map(x=>x.r))})}}
+  const b=Math.max(...d.map(x=>e1(x,ex)));r.n++;r.sets+=d.length;r.vol+=d.reduce((a,x)=>a+eff(ex,x.w,x)*x.r,0);r.top=Math.max(r.top,...d.map(x=>x.w||0));r.last=s.start;r.pts.push({d:s.start,b,v:d.reduce((a,x)=>a+eff(ex,x.w)*x.r,0),reps:Math.max(...d.map(x=>x.r))})}}
  return Object.values(o).sort((a,b)=>b.n-a.n||b.last-a.last)}
 const pctTxt=(a,b)=>b?`<span class="small ${a>=b?'up':'down'}">${a>=b?'+':''}${Math.round((a/b-1)*100)}%</span>`:'<span class="small mute">new</span>';
 function histHtml(mode){hv=mode;
@@ -969,7 +973,7 @@ function vProgress(){
  const now=Date.now(),wk=sessList().filter(s=>s.start>now-7*DAY),mo=sessList().filter(s=>s.start>now-30*DAY),cnt={};let vol=0;
  let h=`<div class="ptabs"><div class="chips">${PT.map(([k,l])=>`<button class="chip" data-act="ptab" data-k="${k}" aria-pressed="${ptab===k}">${l}</button>`).join('')}</div></div>`;
  HRO.length=0;BRO.length=0;
- if(ptab==='over'){for(const s of wk)for(const it of s.items){for(const x of it.sets.filter(done)){cnt.n=(cnt.n||0)+1;vol+=eff(exById(it.ex),x.w)*x.r}}
+ if(ptab==='over'){for(const s of wk)for(const it of s.items){for(const x of it.sets.filter(done)){cnt.n=(cnt.n||0)+1;vol+=eff(exById(it.ex),x.w,x)*x.r}}
   h+=`<section><h2>This week</h2><div class="stats"><div><div class="big">${wk.length}</div><span class="small mute">workouts</span></div><div><div class="big">${cnt.n||0}</div><span class="small mute">hard sets</span></div><div><div class="big">${toU(vol)>=1e4?Math.round(toU(vol)/1e3)+'k':Math.round(toU(vol))}</div><span class="small mute">${U()} moved</span></div></div><p class="note">${mo.length} workouts in the last 30 days.</p></section>`;
   h+=freshHtml();
   const ids=[...new Set(sessList().filter(s=>s.start>now-14*DAY).flatMap(s=>s.items.filter(it=>it.sets.some(x=>x.pr)).map(it=>it.ex)))];
@@ -1119,7 +1123,7 @@ const A={
  add:()=>{sheet(`<h2>Add exercise</h2><input id="pq" class="field l" type="search" placeholder="Search your exercises" autocomplete="off" aria-label="Search exercises"><div id="plist" class="card" style="padding:4px 16px;margin-top:10px">${libRows(filterLib('','all',true),'pick')}</div>`)},
  pick:b=>{const s=cur();if(!s)return;openI.clear();s.items.push(mkItem(exById(b.dataset.ex)));touchS(s);closeSheet();render();toast('Added '+exById(b.dataset.ex).name)},
  chk:b=>{const row=b.closest('.set'),s=cur(),i=row.dataset.i,it=s.items[i],j=+row.dataset.j,st=it.sets[j],ex=exById(it.ex);let popped=false;
-  if(!st.done){if(!(st.r>0)){toast('Enter your reps first');return}if(st.w==null)st.w=0;st.done=true;st.t=Date.now();popped=true;
+  if(!st.done){if(!(st.r>0)){toast('Enter your reps first');return}if(st.w==null)st.w=0;st.done=true;st.t=Date.now();if(canOne(ex))st.one=oneStack(ex);popped=true;
    const rest2=it.sets.slice(j+1).filter(x=>!x.done);
    for(const x of rest2)if(x.w==null)x.w=st.w;
    if(st.rpe&&st.w>0&&rest2.length){let nw=null;if(st.rpe<=6.5)nw=stepUp(st.w,ex);else if(st.rpe>=9.5)nw=stepDn(st.w,ex);
@@ -1137,7 +1141,7 @@ const A={
  finish:()=>{const s=cur();s.items=s.items.filter(it=>it.sets.some(done));
   if(!s.items.length){s.deleted=true;s.erased=true;P().active=null;touchS(s);touchP();rest.end=0;render('enter');toast('Nothing logged, so nothing saved.');return}
   s.end=Date.now();P().active=null;let sets=0,vol=0;const prs=[];
-  for(const it of s.items){const d=it.sets.filter(done);sets+=d.length;const ex0=exById(it.ex);vol+=d.reduce((a,x)=>a+eff(ex0,x.w)*x.r,0);const b=Math.max(...d.map(x=>e1(x,ex0)));let prior=0;for(const o of sessList())if(o.start<s.start)for(const i2 of o.items)if(i2.ex===it.ex)for(const x of i2.sets.filter(done))prior=Math.max(prior,e1(x,ex0));if(b&&prior&&b>prior)prs.push(exById(it.ex).name)}
+  for(const it of s.items){const d=it.sets.filter(done);sets+=d.length;const ex0=exById(it.ex);vol+=d.reduce((a,x)=>a+eff(ex0,x.w,x)*x.r,0);const b=Math.max(...d.map(x=>e1(x,ex0)));let prior=0;for(const o of sessList())if(o.start<s.start)for(const i2 of o.items)if(i2.ex===it.ex)for(const x of i2.sets.filter(done))prior=Math.max(prior,e1(x,ex0));if(b&&prior&&b>prior)prs.push(exById(it.ex).name)}
   lastSum={sets,vol,mins:Math.max(1,Math.round((s.end-s.start)/6e4)),prs};touchS(s);touchP();rest.end=0;render('enter');scrollTo(0,0);if(P().autoBackup&&DL)backup()},
  discard:b=>{if(!armed(b,'Tap to discard'))return;const s=cur();s.deleted=true;s.erased=true;s.items=[];P().active=null;touchS(s);touchP();rest.end=0;render('enter')},
  dels:b=>{const s=S.sessions[b.dataset.id];if(!s)return;s.deleted=true;s.deletedAt=Date.now();touchS(s);render();toast('Moved to Recently deleted','Undo',()=>{s.deleted=false;touchS(s);render()})},
@@ -1191,6 +1195,9 @@ const A={
  cratio:b=>{P().w.cable.ratio=+b.dataset.v;touchP();render()},
  catt:b=>{const a=P().w.cable.att=P().w.cable.att||{},k=b.dataset.k;a[k]=Math.max(0,Math.min(9,(a[k]||0)+ +b.dataset.d));touchP();render()},
  bang:b=>{const L=P().w.bench[b.dataset.k],v=+b.dataset.v;const i=L.indexOf(v);if(i>=0){if(L.length>1)L.splice(i,1)}else{L.push(v);L.sort((x,y)=>x-y)}touchP();render()},
+ sustack:b=>{const id=b.dataset.ex,ex=exById(id),one=b.dataset.v==='1';if(oneStack(ex)===one)return;const was=oneStack(ex)?1:2,now=one?1:2,su=P().setup[id]=P().setup[id]||{};su.one=one;
+  const s=cur();if(s)for(const it of s.items)if(it.ex===id)for(const st of it.sets)if(!st.done&&st.w)st.w=rd(st.w*was/now,ex);
+  touchP();if(s)touchS(s);openEx(id);render();toast(one?'One stack: weights doubled to keep the same load':'Both stacks: weights halved to keep the same load')},
  subk:b=>{const id=b.dataset.ex,s=P().setup[id]=P().setup[id]||{};s[b.dataset.k]=+b.dataset.v;touchP();openEx(id);render()},
  mygym:b=>{if(!armed(b,'Tap again to replace your equipment'))return;const p=P(),lb=x=>x*KG;p.unit='lb';p.equip=[...PRE.mine];
   p.w.cable={step:lb(10),max:lb(210),ratio:2,att:{rope:2,bar:1,handle:2,ankle:1},barWt:lb(8)};
