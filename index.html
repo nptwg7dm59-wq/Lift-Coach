@@ -88,7 +88,7 @@ body.resting{padding-bottom:calc(160px + env(safe-area-inset-bottom))}
 .sum{background:linear-gradient(135deg,#ffd43b,#ffb21e);color:#14161a;border-radius:18px;padding:16px;margin-bottom:20px;box-shadow:0 12px 30px rgba(255,190,40,.25)}
 .sum h3{font-size:26px}
 .tile{display:block;width:100%;text-align:left;padding:14px 16px;border-radius:16px;background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);margin-bottom:10px;transition:transform .25s var(--spring)}
-.hl{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:8px}
+.hl{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:8px}.hl>h2{min-width:0}.hl>span{flex:none}
 .rip{position:absolute;border-radius:50%;pointer-events:none;background:rgba(255,255,255,.35);transform:scale(0);animation:rip .55s var(--ease) forwards}
 @keyframes rip{to{transform:scale(1);opacity:0}}
 .enter>*{animation:rise .5s var(--ease) both}
@@ -655,6 +655,7 @@ const SHSTAGE=['','Calm','Rebuild','Strengthen','Back to lifting'];
 const HOLD=new Set(['Copenhagen Plank','Side Plank','Suitcase Carry','Isometric External Rotation','Isometric Internal Rotation','Isometric Shoulder Abduction']);
 const isHold=ex=>HOLD.has(ex.name);
 const PLABEL={run:'Running',cycle:'Cycling',shoulder:'Shoulder rehab'};
+const DSHORT={runa:'Strength',runb:'Power and stability',cyca:'Strength',cycb:'Power'};
 const shDay=()=>'sh'+Math.min(3,P().shStage||1);
 const progOf=d=>Object.keys(PROG).find(g=>d in PROG[g]);
 /* the workout of a plan that's due: the one done least recently (shoulder: your current stage) */
@@ -701,7 +702,7 @@ function lastDay(d){let t=0;for(const s of sessList())if(s.day===d&&s.items.some
 function lastDone(){const m={};for(const s of sessList())for(const it of s.items)if(it.sets.some(done))m[it.ex]=Math.max(m[it.ex]||0,s.start);return m}
 function nextDay(){const r=ROT[P().split]||ROT.ppl;let best=r[0],bt=Infinity;for(const d of r){const t=lastHit(GR[d]);if(t<bt){bt=t;best=d}}return best}
 /* ---------- workout length ---------- */
-const DURS=[15,30,45,60];
+const DURS=[15,30,45,60,90];
 const durSets=()=>P().dur<=15?2:null;
 function exSecs(ex,first){const r=rec(ex),n=durSets()||r.sets,rest=ex.type==='i'?P().rest.i:P().rest.c;return n*45+(n-1)*rest+(ex.type==='i'?90:150)+(first&&ex.type!=='i'?120:0)}
 function plan(day,sw){const h=haveSet(),L=lib().filter(e=>canDo(e,h)&&!isHidden(e.id)),fr=freq(),used=new Set(),o=[];
@@ -811,7 +812,7 @@ function vToday(){
  if(!P().equip.length)return h+`<section class="card"><h2>Start here</h2><p>Tell the coach what equipment you have. It will only suggest exercises you can actually do.</p><button class="btn" data-act="go" data-v="setup" data-s="gym">Set up my equipment</button></section>`;
  const day=planDay||nextDay(),pl=plan(day,swaps);
  h+=`<section><div class="hl"><h2>Next up: ${DN[day]}</h2>${pl.length||extras.length?`<span class="small mute" style="white-space:nowrap">about ${Math.max(5,Math.round(((pl.secs||0)+extras.reduce((a,id)=>a+exSecs(exById(id),false),0))/300)*5)} min</span>`:''}</div><p class="mute" style="margin:-4px 0 12px">${GR[day].slice(0,3).map(m=>MUS[m]).join(', ')} · last trained ${ago(lastHit(GR[day]))}</p>${day.startsWith('sh')?`<p class="note" style="margin:-4px 0 12px">Shoulder rehab, stage ${Math.min(3,P().shStage||1)}: ${SHSTAGE[Math.min(3,P().shStage||1)]}. ${(P().shStage||1)>1?'Every other day.':'Daily, easy effort.'} Move between stages in Setup → Coaching. Pain should stay mild and settle by the next morning. See a physio for sudden pain, weakness, numbness, or pain that keeps getting worse.</p>`:isProgDay(day)?`<p class="note" style="margin:-4px 0 12px">Takes turns with ${DN[Object.keys(PROG[progOf(day)]).find(d=>d!==day)]}. Exercises rotate each time; the coach picks the one you've done least recently. Lift on easy days, not before a hard session.</p>`:''}
- <div class="row" style="flex-wrap:nowrap;margin-bottom:12px"><select id="daysel" class="psel grow" aria-label="Workout type">${Object.keys(SL).map(d=>`<option value="${d}" ${d===day?'selected':''}>${DN[d]}</option>`).join('')}${Object.keys(PROG).map(g=>`<option value="${g}" ${progOf(day)===g?'selected':''}>${PLABEL[g]}</option>`).join('')}</select><select id="dursel" class="psel" aria-label="Workout length">${DURS.map(m=>`<option value="${m}" ${(P().dur||45)===m?'selected':''}>${m} min</option>`).join('')}</select></div>
+ <div class="row" style="flex-wrap:nowrap;margin-bottom:12px"><select id="daysel" class="psel grow" aria-label="Workout type">${Object.keys(SL).map(d=>`<option value="${d}" ${d===day?'selected':''}>${DN[d]}</option>`).join('')}${Object.keys(PROG).map(g=>`<option value="${g}" ${progOf(day)===g?'selected':''}>${PLABEL[g]}</option>`).join('')}</select><select id="dursel" class="psel" aria-label="Workout length">${DURS.map(m=>`<option value="${m}" ${(P().dur||45)===m?'selected':''}>${m} min</option>`).join('')}</select></div>${progOf(day)&&progOf(day)!=='shoulder'?`<div class="chips wrapchips tight" style="margin:-4px 0 10px" role="group" aria-label="Which ${PLABEL[progOf(day)]} workout">${Object.keys(PROG[progOf(day)]).map(d=>`<button class="chip" data-act="day" data-d="${d}" aria-pressed="${d===day}">${DSHORT[d]}</button>`).join('')}</div>`:''}
  <div class="card" style="padding:4px 16px" id="plan">${pl.length?pl.map(({k,e,n},i)=>{const rc=rec(e);return`${swO('swskip',`data-k="${k}"`,'Remove')}<div class="ex" style="--i:${i}">${plateIc(e)}<div class="grow"><button class="nm" data-act="ex" data-ex="${e.id}">${esc(e.name)}</button><div class="rec">${recTxt(e,rc)}</div></div>${n>1?`<button class="icon" data-act="swap" data-k="${k}" aria-label="Swap ${esc(e.name)}">${IC.swap}</button>`:''}</div>${swC}`}).join(''):`<p>Nothing fits this day with your equipment yet. Add some in Setup.</p>`}${extras.map((id,i)=>{const e=exById(id),rc=rec(e);return`${swO('xrm',`data-i="${i}"`,'Remove')}<div class="ex">${plateIc(e)}<div class="grow"><button class="nm" data-act="ex" data-ex="${e.id}">${esc(e.name)}<span class="tag s">Added</span></button><div class="rec">${recTxt(e,rc)}</div></div><button class="icon" data-act="xrm" data-i="${i}" aria-label="Take ${esc(e.name)} out">${IC.x}</button></div>${swC}`}).join('')}<button class="lnk" style="width:100%;text-align:left;padding:4px 0;min-height:48px" data-act="padd">+ Add exercise</button></div>
  ${worksHtml(pl.map(p=>p.e))}
  <div class="row" style="margin-top:14px;flex-wrap:nowrap"><button class="btn grow" data-act="start" ${pl.length||extras.length?'':'disabled'}>Start workout</button><button class="icon" style="width:48px;height:48px" data-act="regen" aria-label="New workout" ${pl.length?'':'disabled'}>${IC.dice}</button>${menu([['saveplan','Save as my workout'],['empty','Start an empty workout']],true)}</div></section>`;
