@@ -915,9 +915,18 @@ function musWeekly(){const W=weeks(),idx=new Map(W.map((w,i)=>[w,i])),sets={},vo
  for(const s of sessList()){const i=idx.get(wkStart(s.start));if(i==null)continue;for(const it of s.items){const ex=exById(it.ex);for(const x of it.sets.filter(done)){sets[ex.mus][i]++;vol[ex.mus][i]+=eff(ex,x.w)*x.r}}}
  return{W,sets,vol}}
 function exStats(){const W=weeks(),from=W[0],o={};for(const s of sessList()){if(s.start<from)continue;for(const it of s.items){const d=it.sets.filter(done);if(!d.length)continue;const ex=exById(it.ex),r=o[it.ex]=o[it.ex]||{id:it.ex,n:0,pts:[],sets:0,vol:0,top:0,last:0};
-  const b=Math.max(...d.map(x=>e1(x,ex)));r.n++;r.sets+=d.length;r.vol+=d.reduce((a,x)=>a+eff(ex,x.w,x)*x.r,0);r.top=Math.max(r.top,...d.map(x=>x.w||0));r.last=s.start;r.pts.push({d:s.start,b,v:d.reduce((a,x)=>a+eff(ex,x.w)*x.r,0),reps:Math.max(...d.map(x=>x.r))})}}
+  const b=Math.max(...d.map(x=>e1(x,ex)));r.n++;r.sets+=d.length;r.vol+=d.reduce((a,x)=>a+eff(ex,x.w,x)*x.r,0);r.top=Math.max(r.top,...d.map(x=>x.w||0));r.last=s.start;r.pts.push({d:s.start,b,v:d.reduce((a,x)=>a+eff(ex,x.w,x)*x.r,0),reps:Math.max(...d.map(x=>x.r))})}}
  return Object.values(o).sort((a,b)=>b.n-a.n||b.last-a.last)}
 const pctTxt=(a,b)=>b?`<span class="small ${a>=b?'up':'down'}">${a>=b?'+':''}${Math.round((a/b-1)*100)}%</span>`:'<span class="small mute">new</span>';
+/* every session of one exercise, newest first: the sets you did and that session's estimated max */
+let hxAll=false;
+function exSessHtml(ex,bw){const L=[];for(const s of sessList()){if(s.id===P().active)continue;const d=s.items.filter(it=>it.ex===ex.id).flatMap(it=>it.sets.filter(done));if(d.length)L.push({s,d,b:Math.max(...d.map(x=>e1(x,ex)))})}
+ if(!L.length)return'';L.reverse();const best=Math.max(...L.map(x=>x.b)),show=hxAll?L:L.slice(0,10),hold=isHold(ex),cb=lt(ex)==='cable';
+ const setTxt=x=>`${x.w?fw(x.w)+'×':''}${x.r}${hold?' s':''}${x.rpe?`<span class="mute"> (${x.rpe<=5?'5+':Math.round((10-x.rpe)*10)/10} left)</span>`:''}`;
+ return`<h3 style="margin:18px 0 2px;font-size:20px">Every session</h3><p class="note" style="margin:0 0 8px">${L.length} session${L.length===1?'':'s'}, newest first.${bw?'':` Estimated max is the best of that session's sets${cb?', at the handle':''}.`}${cb?' Weights are the stack number.':''}</p>
+ ${show.map(({s,d,b})=>`<div class="tile" style="padding:10px 12px;margin-bottom:6px;cursor:default"><div class="row" style="flex-wrap:nowrap;align-items:baseline"><b class="grow">${fd(s.start)}</b>${bw?`<b>${Math.max(...d.map(x=>x.r))}${hold?' s':' reps'}</b>`:b?`<b class="${b>=best-0.01?'gold':''}">${b>=best-0.01?'★ ':''}${fw(b)} ${U()}</b>`:''}</div>
+ <div class="small mute">${esc(sTitle(s))}${!bw&&b?' · est. max':''}${cb&&d.some(x=>x.one)?' · one stack':''}</div><div class="small" style="margin-top:4px">${d.map(setTxt).join(' · ')}</div></div>`).join('')}
+ ${L.length>10?`<button class="lnk" data-act="hxall">${hxAll?'Show fewer':'Show all '+L.length}</button>`:''}`}
 function histHtml(mode){hv=mode;
  let h=`<section class="card" id="hist"><div class="hl"><h3>${hv==='mus'?'Hard sets per week':'Progress by exercise'}</h3></div>
  <div class="chips">${[[4,'4 weeks'],[12,'12 weeks'],[26,'6 months'],[52,'1 year'],[0,'All time']].map(([v,l])=>`<button class="chip" data-act="hr" data-v="${v}" aria-pressed="${hr===v}">${l}</button>`).join('')}</div>`;
@@ -936,6 +945,7 @@ function histHtml(mode){hv=mode;
   <p class="small mute" style="margin:12px 0 4px">${bw?'Best reps per session':'Estimated max per session'+(lt(ex)==='cable'?' (at the handle)':'')}</p><svg id="hchart" class="chart" height="170" role="img" aria-label="Progress for ${esc(ex.name)}"></svg>
   <div class="stats" style="margin-top:10px"><div><div class="big" style="font-size:30px">${r.n}</div><span class="small mute">sessions</span></div><div><div class="big" style="font-size:30px">${bw?Math.max(...r.pts.map(p=>p.reps)):fw(Math.max(...r.pts.map(p=>p.b)))}</div><span class="small mute">${bw?'best reps':'best est. max'}</span></div><div><div class="big" style="font-size:30px">${first&&lastp&&first!==lastp?(lastp.b>=first.b?'+':'')+Math.round((lastp.b/first.b-1)*100)+'%':'—'}</div><span class="small mute">change</span></div></div>
   <p class="note">${r.sets} sets, ${Math.round(toU(r.vol)).toLocaleString()} ${U()} total volume${r.top&&!bw?`, heaviest ${lt(ex)==='cable'?'stack ':''}${fw(r.top)} ${U()}`:''}. Last trained ${ago(r.last)}.</p>`;
+  h+=exSessHtml(ex,bw);
   HRO.length=0;HRO.push([bw?'bars':'line',r.pts.map(p=>wLbl(p.d)),bw?r.pts.map(p=>p.reps):r.pts.map(p=>toU(p.b))]);
  }
  return h+'</section>'}
@@ -1181,7 +1191,8 @@ const A={
  hv:b=>{hv=b.dataset.v;render()},
  hr:b=>{hr=+b.dataset.v;render()},
  hm:b=>{hm=b.dataset.k;render()},
- hx:b=>{hx=b.dataset.id;if(!exStats().some(r=>r.id===hx))hr=0;render();const c=$('#hchart');c&&c.scrollIntoView({block:'center',behavior:'smooth'})},
+ hxall:()=>{hxAll=!hxAll;render()},
+ hx:b=>{hxAll=false;hx=b.dataset.id;if(!exStats().some(r=>r.id===hx))hr=0;render();const c=$('#hchart');c&&c.scrollIntoView({block:'center',behavior:'smooth'})},
  mus:b=>{libM=b.dataset.m;if(['hidden','mine','liked','less'].includes(libM))libMine=false;render()},
  mine:()=>{libMine=!libMine;render()},
  eq:b=>{const p=P(),k=b.dataset.k;p.equip=p.equip.includes(k)?p.equip.filter(x=>x!==k):[...p.equip,k];touchP();render()},
