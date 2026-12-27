@@ -1018,13 +1018,10 @@ function vWeights(){const eq=haveSet(),w=P().w,u=U();let h='';
  if(eq.has('incl')){const b=w.bench;h+=`<div class="card wcard"><h3>Adjustable bench</h3><label class="lb" style="margin-top:4px">Back settings</label><div class="chips wrapchips tight">${[0,15,20,30,45,60,70,75,80,85,90].map(a=>`<button class="chip" data-act="bang" data-k="backs" data-v="${a}" aria-pressed="${b.backs.includes(a)}">${a?a+'°':'Flat'}</button>`).join('')}</div><label class="lb">Seat settings</label><div class="chips wrapchips tight">${[0,5,10,15,20,25].map(a=>`<button class="chip" data-act="bang" data-k="seats" data-v="${a}" aria-pressed="${b.seats.includes(a)}">${a}°</button>`).join('')}</div><p class="note">The coach picks the closest setting your bench has.</p></div>`}
  return h?`<section><h3>Exactly what you own</h3><p class="note">The coach only recommends weights you can actually load.</p>${h}</section>`:''}
 const SHDESC=['','Gentle isometric holds: push out, in and up against a wall or doorway without moving. Daily, at easy effort, to calm the shoulder.','External and internal rotation, prone Y and T, face pulls, rows and wall slides. Start light at 12–15 reps, every other day.','Landmine or bottoms-up presses, push-up plus, rows, and heavier rotator cuff work at 6–8 reps, every other day.'];
-function vPlanNote(p){const st=Math.min(4,p.shStage||1);
+function vPlanNote(p){
  return`<label class="lb">Split</label>${seg('split',[['ppl','Push / pull / legs'],['ul','Upper / lower'],['full','Full body']])}
- <label class="lb">Shoulder rehab</label><div class="card" style="margin:0 0 10px;padding:12px 14px"><b>Stage ${st} of 4: ${SHSTAGE[st]}</b>${st<4?`<p class="small" style="margin:6px 0">${SHDESC[st]}</p>
- <p class="note" style="margin:6px 0">Before moving on, check: this stage's exercises feel easy, pain during them stays mild, and your shoulder is no worse the next morning.${st===3?' Stage 4 is your normal training with the shoulder add-on switched on.':''}</p>`:`<p class="small" style="margin:6px 0">Back to your normal training, with the shoulder add-on below switched on.</p>`}
- <div class="row">${st<4?`<button class="btn" data-act="shnext">${st===3?'Ready: back to lifting':'Ready: move to stage '+(st+1)}</button>`:''}${st>1?'<button class="btn ghost" data-act="shback">Go back a stage</button>':''}</div></div>
- <p class="note">General shoulder rehab, not a replacement for a physio. See one for sudden pain, weakness, numbness, or pain that keeps getting worse.</p>${shAddRow(p)}`}
-const shAddRow=p=>`<label class="lb">Shoulder rehab add-on</label>${seg('shAdd',[['1','On'],['0','Off']])}<p class="note">Adds external rotation and a prone Y or T, 2 sets each, to upper-body days and to Running and Cycling workouts.</p>`;
+${shAddRow(p)}`}
+const shAddRow=p=>`<label class="lb">Shoulder rehab add-on</label>${seg('shAdd',[['1','On'],['0','Off']])}<p class="note">Adds external rotation and a prone Y or T, 2 sets each, to upper-body days. General shoulder care, not a replacement for a physio: see one for sudden pain, weakness, numbness, or pain that keeps getting worse.</p>`;
 function vSetup(){const p=P(),eq=new Set(p.equip);
  const back=`<button class="back" data-act="go" data-v="setup" data-s="">‹ Setup</button>`;
  if(stab==='gym')return back+`<section><h2>Your equipment</h2><p class="mute" style="margin:0 0 10px">Tick what you can use. A quick start:</p>
@@ -1196,8 +1193,6 @@ const A={
  mine:()=>{libMine=!libMine;render()},
  eq:b=>{const p=P(),k=b.dataset.k;p.equip=p.equip.includes(k)?p.equip.filter(x=>x!==k):[...p.equip,k];touchP();render()},
  preset:b=>{P().equip=[...PRE[b.dataset.p]];touchP();render();toast('Equipment set. Now add the exact weights you own below.')},
- shnext:()=>{const p=P(),st=Math.min(4,p.shStage||1);if(st>=4)return;if(st===3){p.shStage=4;p.shAdd='1';toast('Back to normal training, with shoulder exercises added')}else{p.shStage=st+1;toast('Stage '+(st+1)+': '+SHSTAGE[st+1])}planDay=null;swaps={};touchP();render()},
- shback:()=>{const p=P();p.shStage=Math.max(1,(p.shStage||1)-1);planDay=null;swaps={};touchP();render()},
  set:b=>{P()[b.dataset.k]=b.dataset.v;planDay=null;swaps={};touchP();render()},
  wt:b=>{const k=b.dataset.k,kg=fromU(+b.dataset.v),w=P().w;w[k]=hasW(w[k],kg)?w[k].filter(x=>Math.abs(x-kg)>=0.05):[...w[k],kg];touchP();render()},
  wrange:b=>{const k=b.dataset.k,f=parseFloat($('#'+k+'f').value),t=parseFloat($('#'+k+'t').value),st=parseFloat($('#'+k+'s').value)||INC[U()][k];if(isNaN(f)||isNaN(t)||t<f||st<=0||(t-f)/st>200){toast('Enter a from, to and step');return}const w=P().w;for(let v=f;v<=t+1e-9;v+=st){const kg=fromU(Math.round(v*100)/100);if(!hasW(w[k],kg))w[k].push(kg)}touchP();render();toast('Weights added')},
